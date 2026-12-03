@@ -8,7 +8,9 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { EXHIBITS, MUSEUM } from './exhibits.js';
+import { initGame } from './game.js';
 
+const world = {}; // tout ce que le mini-jeu a besoin de connaître du musée
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const params = new URLSearchParams(location.search);
 
@@ -167,7 +169,8 @@ function buildArchitecture() {
     box(0.07, 0.07, 40, M.metal, s * 5.2, H - 0.06, 0, { cast: false });
   }
   // Murs d'extrémité
-  box(21.8, H + 0.6, 0.4, M.plaster, 0, (H + 0.6) / 2, ZMAX + 0.2);
+  // mur d'entrée en deux vantaux : il s'ouvre sur la faille quand le casse-musée démarre
+  world.doors = [-1, 1].map((s) => box(10.9, H + 0.6, 0.4, M.plaster, s * 5.45, (H + 0.6) / 2, ZMAX + 0.2));
   box(21.8, H + 0.6, 0.4, M.plaster, 0, (H + 0.6) / 2, ZMIN - 0.2);
   box(11, 7.6, 0.05, M.paint, 0, 3.8, ZMIN + 0.03, { cast: false });
   // Plafond aux extrémités de la verrière
@@ -422,6 +425,7 @@ async function placeExhibit(ex) {
   model.position.set(x, top, z);
   model.rotation.y = facing + (ex.yaw || 0);
   scene.add(model);
+  const parts = [model];
   const bb = new THREE.Box3().setFromObject(model);
   const size = bb.getSize(new THREE.Vector3());
   blob(x, top + 0.003, z, Math.max(size.x, 0.3) * 1.25, Math.max(size.z, 0.3) * 1.25, 0.6);
@@ -434,6 +438,7 @@ async function placeExhibit(ex) {
     scene.add(g);
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(g.geometry), new THREE.LineBasicMaterial({ color: 0xcfd6dc, transparent: true, opacity: 0.55 }));
     edge.position.copy(g.position); scene.add(edge);
+    parts.push(g, edge);
     box(p.w + 0.01, 0.02, p.d + 0.01, M.brass, x, top + 0.01, z, { cast: false });
   }
 
@@ -466,10 +471,11 @@ async function placeExhibit(ex) {
   const proxy = new THREE.Mesh(new THREE.BoxGeometry(Math.max(size.x, 0.8), size.y + top, Math.max(size.z, 0.8)));
   proxy.position.set(x, (size.y + top) / 2, z); proxy.visible = false; proxy.userData.index = stops.length;
   proxies.push(proxy); scene.add(proxy);
-  stops.push({ ex, view, target: center });
+  const stop = { ex, view, target: center, parts, lights: [], box: new THREE.Box3().setFromObject(proxy) };
+  stops.push(stop);
 
-  if (ex.vapor) addVapor(x, top, z, size);
-  if (ex.glow) addGlow(new THREE.Vector3(x, top + ex.height * 0.56, z + 0.25));
+  if (ex.vapor) parts.push(addVapor(x, top, z, size));
+  if (ex.glow) { const g = addGlow(new THREE.Vector3(x, top + ex.height * 0.56, z + 0.25)); parts.push(g.points); stop.lights.push(g.light); }
 }
 
 function bayTitle(ex, s, z) {
@@ -523,6 +529,7 @@ function addVapor(x, top, z, size) {
   };
   update(0);
   if (!reducedMotion) animated.push(update);
+  return pts;
 }
 function addGlow(p) {
   const light = new THREE.PointLight(0x58e6ff, 7, 9, 1.8);
@@ -530,8 +537,14 @@ function addGlow(p) {
   scene.add(light);
   const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([p.x, p.y, p.z + 0.35]), 3));
   const mat = new THREE.PointsMaterial({ map: softSprite(), size: 2.6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0x39cfe8, opacity: 0.2 });
-  scene.add(new THREE.Points(geo, mat));
-  if (!reducedMotion) animated.push((_dt, t) => { light.intensity = 7 + Math.sin(t * 1.3) * 1.5; mat.opacity = 0.2 + Math.sin(t * 1.3) * 0.05; });
+  const points = new THREE.Points(geo, mat);
+  scene.add(points);
+  animated.push((_dt, t) => {
+    if (light.userData.off) { light.intensity = 0; return; }
+    const k = reducedMotion ? 0 : Math.sin(t * 1.3);
+    light.intensity = 7 + k * 1.5; mat.opacity = 0.2 + k * 0.05;
+  });
+  return { points, light };
 }
 
 // Poussières dans le rayon de soleil
@@ -582,8 +595,9 @@ function addShafts() {
 }
 
 // ───────────────────────── Déplacement ─────────────────────────
-const state = { yaw: 0, pitch: -0.03, pos: new THREE.Vector3(0, EYE, 19.6), tween: null };
+const state = { yaw: 0, pitch: -0.03, pos: new THREE.Vector3(0, EYE, 19.6), tween: null, jump: 0, zone: null, speed: 3.6 };
 function inside(x, z) {
+  if (state.zone && (z < state.zone.zmin || z > state.zone.zmax)) return false;
   if (z < ZMIN + 0.8 || z > ZMAX - 0.8) return false;
   if (Math.abs(x) <= HALL - 0.55) return true;
   if (Math.abs(x) <= BAY - 0.6) for (const c of BAYS) if (Math.abs(z - c) <= 2.2) return true;
@@ -629,6 +643,7 @@ function pick(e) {
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
   const hit = raycaster.intersectObjects(proxies, false)[0];
+  if (hit?.object.userData.action) return { action: hit.object.userData.action };
   if (hit) return { index: hit.object.userData.index };
   const fp = new THREE.Vector3();
   if (raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), fp) && fp.distanceTo(state.pos) < 40) return { floor: fp };
@@ -640,7 +655,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!drag) {
-    if (e.pointerType === 'mouse') canvas.style.cursor = pick(e)?.index !== undefined ? 'pointer' : 'grab';
+    if (e.pointerType === 'mouse') { const p = pick(e); canvas.style.cursor = p && !p.floor ? 'pointer' : 'grab'; }
     return;
   }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -654,7 +669,8 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   if (drag && !drag.moved && performance.now() - drag.t < 500) {
     const p = pick(e);
-    if (p?.index !== undefined) focusStop(p.index);
+    if (world.onClick?.(p)) { /* le jeu a pris le clic */ }
+    else if (p?.index !== undefined) focusStop(p.index);
     else if (p?.floor) {
       let { x, z } = p.floor;
       x = THREE.MathUtils.clamp(x, -BAY + 0.7, BAY - 0.7); z = THREE.MathUtils.clamp(z, ZMIN + 1, ZMAX - 1);
@@ -685,12 +701,13 @@ function updateMovement(dt) {
     const turn = (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0);
     state.yaw += turn * dt * 1.7;
     if (f || st) {
-      const sp = 3.6 * dt / Math.hypot(f, st);
+      const sp = state.speed * dt / Math.hypot(f, st);
       const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
       tryMove(state.pos.x + (-sin * f + cos * st) * sp, state.pos.z + (-cos * f - sin * st) * sp);
     }
   }
   camera.position.copy(state.pos);
+  camera.position.y += state.jump;
   camera.rotation.set(state.pitch, state.yaw, 0);
 }
 
@@ -699,6 +716,7 @@ const $ = (id) => document.getElementById(id);
 const info = $('info'), listPanel = $('panel-list'), list = $('exhibit-list');
 let current = -1;
 function focusStop(i) {
+  if (state.zone) return; // pas de visite pendant une partie
   i = (i + stops.length) % stops.length;
   current = i;
   const s = stops[i];
@@ -809,6 +827,11 @@ function captureEnvironment() {
 }
 
 // ───────────────────────── Démarrage ─────────────────────────
+Object.assign(world, {
+  THREE, scene, camera, renderer, canvas, state, stops, proxies, obstacles, animated, M, box, blob, fit, loadModel,
+  canvasTexture, softSprite, travel, closeInfo, reducedMotion, H, HALL, BAY, BAYS, BAY_H, ZMIN, ZMAX, EYE, SERIF, SANS,
+});
+
 async function init() {
   buildComposer();
   buildArchitecture();
@@ -846,6 +869,8 @@ async function init() {
   // Éclairage du hall d'accueil
   spot(new THREE.Vector3(5.2, H - 0.2, 13), new THREE.Vector3(8, 4.6, 15.6), 220, 0.75, 'wash');
   spot(new THREE.Vector3(-5.2, H - 0.2, 13), new THREE.Vector3(-8, 3.6, 15.6), 220, 0.7, 'wash');
+
+  jobs.push(initGame(world));
 
   await Promise.all(jobs);
   await new Promise((r) => { if (!manager.isLoading) r(); else manager.onLoad = r; setTimeout(r, 4000); });

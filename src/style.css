@@ -66,3 +66,25 @@ kbd { font: inherit; font-size: 12px; background: rgba(255,255,255,.12); border:
   #info-title { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { #loader, #bar-fill { transition: none; } }
+
+/* ───── Casse-musée ───── */
+#game-hud { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
+#game-hud button { pointer-events: auto; }
+.g-stats { position: absolute; top: 62px; left: 18px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 15px; }
+.g-stats span { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; backdrop-filter: blur(10px); }
+.g-stats span:empty { display: none; }
+#g-powers { color: var(--brass); }
+.g-buttons { position: absolute; right: 18px; bottom: 70px; display: flex; gap: 8px; }
+#g-jump { display: none; }
+@media (pointer: coarse) { #g-jump { display: block; padding: 16px 22px; } }
+#g-cross { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border: 2px solid rgba(255,255,255,.75); border-radius: 50%; }
+#g-msg { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 32px)); text-align: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px 24px 22px; backdrop-filter: blur(14px); pointer-events: auto; }
+#g-msg h2 { font-family: Georgia, serif; font-weight: 400; font-size: 30px; margin: 0 0 8px; }
+#g-msg p { margin: 0 0 18px; color: var(--muted); line-height: 1.5; }
+.g-msg-actions { display: flex; gap: 10px; justify-content: center; }
+#g-again { background: var(--brass); color: #1b1407; font-weight: 600; border-color: transparent; }
+#g-tip { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); margin: 0; padding: 8px 16px; font-size: 14px; text-align: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; max-width: calc(100vw - 32px); }
+#g-tip:empty { display: none; }
+body.playing #hint, body.playing #panel-list, body.playing #info, body.playing .actions #btn-list { display: none; }

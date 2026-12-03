@@ -60,7 +60,31 @@
     <span><kbd>Z Q S D</kbd> ou <kbd>flèches</kbd> se déplacer</span>
     <span><kbd>Clic</kbd> sur le sol ou une œuvre</span>
     <button id="tour">Visite guidée</button>
+    <button id="play">Casse-musée</button>
   </footer>
+
+  <section id="game-hud" hidden aria-label="Casse-musée">
+    <div class="g-stats" aria-live="polite">
+      <span id="g-lives"></span>
+      <span id="g-score"></span>
+      <span id="g-left"></span>
+      <span id="g-powers"></span>
+    </div>
+    <div class="g-buttons">
+      <button id="g-jump">Sauter</button>
+      <button id="g-quit">Quitter le jeu</button>
+    </div>
+    <div id="g-cross" aria-hidden="true"></div>
+    <div id="g-msg" role="status" aria-live="assertive" hidden>
+      <h2 id="g-msg-title"></h2>
+      <p id="g-msg-text"></p>
+      <div class="g-msg-actions">
+        <button id="g-again">Rejouer</button>
+        <button id="g-repair">Réparer le musée</button>
+      </div>
+    </div>
+    <p id="g-tip"></p>
+  </section>
 
   <script type="module" src="./src/main.js"></script>
 </body>
