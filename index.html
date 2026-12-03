@@ -4,94 +4,152 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Musée des Réussites de l'Humanité · 2006 — 2046</title>
-  <meta name="description" content="Visite 3D du musée des réussites de l'Humanité, de 2006 à 2046. La Nuit de l'Info 2026.">
-  <link rel="stylesheet" href="./src/style.css">
+  <meta name="description" content="Un musée suspendu qui expose les inventions de 2006 à 2046 : vingt ans de réussites réelles et vingt ans de souvenirs du futur. La Nuit de l'Info 2026.">
+  <link rel="stylesheet" href="./src/landing.css">
 </head>
 <body>
-  <canvas id="scene" aria-label="Vue 3D de la galerie du musée. Utilisez la liste des œuvres pour naviguer au clavier." tabindex="0"></canvas>
+  <a class="skip" href="#inventions">Aller au catalogue des inventions</a>
 
-  <div id="loader" role="status" aria-live="polite">
-    <div class="loader-box">
-      <p class="loader-kicker">La Nuit de l'Info 2026</p>
-      <h1>Musée des Réussites de l'Humanité</h1>
-      <p class="loader-years">2006 — 2046</p>
-      <div class="bar"><div id="bar-fill"></div></div>
-      <p id="loader-text">Ouverture des portes…</p>
-    </div>
-  </div>
-
-  <header id="topbar">
-    <div class="brand">
-      <strong>Musée des Réussites de l'Humanité</strong>
-      <span>2006 — 2046</span>
-    </div>
-    <div class="actions">
-      <button id="btn-night" aria-pressed="false">Nuit</button>
-      <button id="btn-list" aria-expanded="false" aria-controls="panel-list">Œuvres</button>
-      <label class="quality">Qualité
-        <select id="quality">
-          <option value="auto">Auto</option>
-          <option value="high">Haute</option>
-          <option value="medium">Moyenne</option>
-          <option value="low">Légère</option>
-        </select>
-      </label>
-    </div>
+  <header class="nav" id="nav">
+    <a class="nav-brand" href="#top" aria-label="Musée des Réussites de l'Humanité, haut de page">
+      <span class="nav-mark" aria-hidden="true"></span>
+      <span>MRH <small>2006 — 2046</small></span>
+    </a>
+    <nav aria-label="Navigation principale">
+      <a href="#recit">Le récit</a>
+      <a href="#inventions">Inventions</a>
+      <a href="#salles">Salles</a>
+      <a href="#jeux">Jeux</a>
+    </nav>
+    <button class="btn btn-gold btn-small" data-visit>Commencer la visite</button>
   </header>
 
-  <nav id="panel-list" hidden aria-label="Liste des œuvres">
-    <h2>Parcours</h2>
-    <ol id="exhibit-list"></ol>
-    <h2>Salles thématiques</h2>
-    <ol id="room-list"></ol>
-  </nav>
+  <main id="top">
+    <!-- ───── Héros ───── -->
+    <section class="hero">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="hero-aurora" aria-hidden="true"></div>
+      <div class="hero-inner">
+        <p class="kicker">La Nuit de l'Info 2026 · 20<sup>e</sup> édition</p>
+        <h1>Musée des Réussites <span>de l'Humanité</span></h1>
+        <p class="hero-years"><span>2006</span><i aria-hidden="true"></i><span>2046</span></p>
+        <p class="lead">Nous revenons de 2046. Avant que nos souvenirs ne s'effacent, nous avons bâti un musée suspendu dans le ciel pour exposer ce que l'Humanité a réussi : vingt ans d'inventions bien réelles, et vingt ans qui restent à inventer.</p>
+        <div class="hero-cta">
+          <button class="btn btn-gold btn-big" data-visit>
+            <span>Commencer la visite</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <a class="btn btn-ghost btn-big" href="./dedale.html">Jouer au Dédale</a>
+        </div>
+        <ul class="stats" aria-label="Le musée en chiffres">
+          <li><strong id="stat-count">32</strong><span>inventions exposées</span></li>
+          <li><strong>5</strong><span>salles à parcourir</span></li>
+          <li><strong>40</strong><span>ans d'histoire</span></li>
+          <li><strong>2</strong><span>jeux cachés</span></li>
+        </ul>
+      </div>
+      <a class="scroll-cue" href="#recit" aria-label="Descendre vers le récit"><span></span></a>
+    </section>
 
-  <aside id="info" hidden aria-live="polite" aria-labelledby="info-title">
-    <button id="info-close" aria-label="Fermer la fiche">×</button>
-    <p id="info-year"></p>
-    <h2 id="info-title"></h2>
-    <p id="info-tagline"></p>
-    <p id="info-text"></p>
-    <button id="info-run">▶ Mettre en marche</button>
-    <div class="info-nav">
-      <button id="prev">← Précédente</button>
-      <button id="next">Suivante →</button>
-    </div>
-  </aside>
+    <!-- ───── Récit ───── -->
+    <section class="section" id="recit">
+      <header class="section-head">
+        <p class="kicker">Le récit</p>
+        <h2>Un aller-retour de quarante ans</h2>
+      </header>
+      <div class="story">
+        <article class="story-card reveal">
+          <span class="story-num">01</span>
+          <h3>Le voyage</h3>
+          <p>En tapant n'importe quoi dans le prompt d'une obscure IA, nous avons été projetés vingt ans dans le futur. Là-bas, malgré des épreuves parfois terribles, l'Humanité avait appris à vivre et à grandir avec intelligence.</p>
+        </article>
+        <article class="story-card reveal">
+          <span class="story-num">02</span>
+          <h3>Le musée</h3>
+          <p>De retour en 2026, nous avons tout consigné dans une galerie de verre suspendue au-dessus des nuages : une nef centrale et quatre pavillons reliés par des passerelles, à visiter en 3D dans le navigateur.</p>
+        </article>
+        <article class="story-card reveal">
+          <span class="story-num">03</span>
+          <h3>À vous</h3>
+          <p>La moitié de ce musée existe déjà : ce sont les inventions de 2006 à 2026. L'autre moitié n'est encore qu'un souvenir du futur. Elle attend que quelqu'un la construise.</p>
+        </article>
+      </div>
+    </section>
 
-  <div id="bubble" role="status" aria-live="polite" hidden><strong id="bubble-who"></strong><span id="bubble-text"></span></div>
+    <!-- ───── Catalogue ───── -->
+    <section class="section" id="inventions">
+      <header class="section-head">
+        <p class="kicker">Le catalogue</p>
+        <h2>Toutes les inventions exposées</h2>
+        <p class="section-lead">Chaque pièce est modélisée en 3D et se visite dans le musée. Filtrez par salle ou par époque.</p>
+      </header>
+      <div class="filters" role="group" aria-label="Filtrer les inventions">
+        <div class="chips" id="chips-room"></div>
+        <div class="chips" id="chips-kind">
+          <button class="chip" data-kind="all" aria-pressed="true">Toutes les époques</button>
+          <button class="chip" data-kind="real" aria-pressed="false">Inventions réelles</button>
+          <button class="chip" data-kind="future" aria-pressed="false">Souvenirs du futur</button>
+        </div>
+      </div>
+      <p class="count" id="count" aria-live="polite"></p>
+      <div class="grid" id="grid"></div>
+    </section>
 
-  <footer id="hint">
-    <span><kbd>Glisser</kbd> regarder</span>
-    <span><kbd>Z Q S D</kbd> ou <kbd>flèches</kbd> se déplacer</span>
-    <span><kbd>Clic</kbd> sur le sol ou une œuvre</span>
-    <button id="tour">Visite guidée</button>
-    <button id="play">Casse-musée</button>
+    <!-- ───── Salles ───── -->
+    <section class="section" id="salles">
+      <header class="section-head">
+        <p class="kicker">Le plan</p>
+        <h2>Cinq salles, reliées par le ciel</h2>
+      </header>
+      <figure class="banner reveal">
+        <img src="./img/pont.webp" alt="Vue depuis une passerelle extérieure : des arceaux blancs mènent à un pavillon sous dôme, au-dessus d'une mer de nuages." loading="lazy" width="1568" height="744">
+      </figure>
+      <div class="rooms" id="rooms"></div>
+    </section>
+
+    <!-- ───── Jeux ───── -->
+    <section class="section" id="jeux">
+      <header class="section-head">
+        <p class="kicker">Pour jouer</p>
+        <h2>Deux jeux dans le musée</h2>
+      </header>
+      <div class="games">
+        <article class="game reveal">
+          <div class="game-art game-art-brick" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b></b><u></u></div>
+          <div>
+            <h3>Le Casse-musée</h3>
+            <p>Un casse-briques en vue à la première personne, dans la galerie 3D. Les œuvres sont les briques, une faille s'ouvre derrière vous, et des pouvoirs tombent au sol.</p>
+            <button class="btn btn-ghost" data-visit>Entrer dans le musée</button>
+          </div>
+        </article>
+        <article class="game reveal">
+          <div class="game-art game-art-maze" aria-hidden="true"></div>
+          <div>
+            <h3>Le Dédale du Temps</h3>
+            <p>Un labyrinthe en 2D où chaque porte peut tout changer : points, commandes inversées, téléportation… Tirez dans les murs pour ouvrir des raccourcis et grimpez au classement.</p>
+            <a class="btn btn-gold" href="./dedale.html">Jouer au Dédale</a>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p><strong>Musée des Réussites de l'Humanité</strong> · La Nuit de l'Info 2026</p>
+    <p>Modèles 3D générés pour le projet · textures Poly Haven (CC0) · sons synthétisés dans le navigateur.</p>
   </footer>
 
-  <section id="game-hud" hidden aria-label="Casse-musée">
-    <div class="g-stats" aria-live="polite">
-      <span id="g-lives"></span>
-      <span id="g-left"></span>
-      <span id="g-powers"></span>
+  <!-- ───── Départ : la machine, puis le tunnel ───── -->
+  <div class="warp" id="warp" hidden aria-live="assertive">
+    <canvas id="warp-canvas"></canvas>
+    <div class="warp-stage">
+      <img class="warp-machine" src="./thumbs/machine-temps.webp" alt="" width="640" height="640">
+      <svg class="warp-visitor" viewBox="0 0 40 90" aria-hidden="true"><circle cx="20" cy="12" r="10"/><path d="M8 30c0-5 4-8 12-8s12 3 12 8v26h-6v30h-5V58h-2v28h-5V56H8z"/></svg>
     </div>
-    <div class="g-score-box" aria-live="polite"><span class="g-score-label">Score</span><strong id="g-score">0</strong></div>
-    <div class="g-buttons">
-      <button id="g-jump">Sauter</button>
-      <button id="g-quit">Quitter le jeu</button>
-    </div>
-    <div id="g-cross" aria-hidden="true"></div>
-    <div id="g-msg" role="status" aria-live="assertive" hidden>
-      <h2 id="g-msg-title"></h2>
-      <p id="g-msg-text"></p>
-      <div class="g-msg-actions">
-        <button id="g-again">Rejouer</button>
-        <button id="g-repair">Réparer le musée</button>
-      </div>
-    </div>
-    <p id="g-tip"></p>
-  </section>
+    <p class="warp-text" id="warp-text">Mise en route de la machine…</p>
+    <div class="warp-flash"></div>
+  </div>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/landing.js"></script>
 </body>
 </html>

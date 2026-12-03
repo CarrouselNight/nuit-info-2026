@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Le Dédale du Temps · Musée des Réussites de l'Humanité</title>
+  <meta name="description" content="Un labyrinthe 2D aux couleurs du musée : chaque porte peut tout changer. Tirez dans les murs, trouvez la machine, grimpez au classement.">
+  <link rel="stylesheet" href="./src/dedale.css">
+</head>
+<body>
+  <header class="top">
+    <a class="back" href="./index.html">← Accueil</a>
+    <h1>Le Dédale <span>du Temps</span></h1>
+    <div class="top-actions">
+      <button id="btn-help" class="btn ghost">Aide</button>
+      <button id="btn-sound" class="btn ghost" aria-pressed="true">Son : oui</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="Zone de jeu">
+      <div class="hud" aria-live="off">
+        <div><span>Temps</span><strong id="h-time">75</strong></div>
+        <div><span>Score</span><strong id="h-score">0</strong></div>
+        <div><span>Portes</span><strong id="h-doors">0</strong></div>
+        <div><span>Niveau</span><strong id="h-level">1</strong></div>
+        <div class="hud-fx"><span>Effets</span><strong id="h-fx">aucun</strong></div>
+      </div>
+      <div class="board">
+        <canvas id="game" tabindex="0" aria-label="Labyrinthe. Déplacez-vous avec Z Q S D ou les flèches, tirez avec Espace."></canvas>
+        <div class="overlay" id="overlay">
+          <div class="panel">
+            <p class="kicker">Musée des Réussites de l'Humanité</p>
+            <h2 id="o-title">Le Dédale du Temps</h2>
+            <p id="o-text">La machine à remonter le temps est cachée au bout du labyrinthe. Chaque porte peut tout changer : points, commandes, vitesse, téléportation… et leur couleur ne dit pas tout.</p>
+            <form id="start-form">
+              <label for="pseudo">Votre pseudo</label>
+              <input id="pseudo" name="pseudo" maxlength="16" autocomplete="nickname" placeholder="Nuitudiant" required>
+              <fieldset>
+                <legend>Mode de jeu</legend>
+                <label><input type="radio" name="mode" value="solo" checked> Solo, contre la montre</label>
+                <label><input type="radio" name="mode" value="robots"> Avec les robots gardiens (ils vous tirent dessus)</label>
+              </fieldset>
+              <button class="btn gold" type="submit" id="btn-start">Jouer</button>
+            </form>
+          </div>
+        </div>
+        <p class="toast" id="toast" role="status" aria-live="polite"></p>
+      </div>
+      <div class="pad" aria-label="Commandes tactiles">
+        <button data-k="ArrowUp" aria-label="Haut">▲</button>
+        <button data-k="ArrowLeft" aria-label="Gauche">◀</button>
+        <button data-k="Space" class="fire" aria-label="Tirer">●</button>
+        <button data-k="ArrowRight" aria-label="Droite">▶</button>
+        <button data-k="ArrowDown" aria-label="Bas">▼</button>
+      </div>
+      <p class="keys"><kbd>Z Q S D</kbd> ou <kbd>flèches</kbd> se déplacer · <kbd>Espace</kbd> ou <kbd>clic</kbd> tirer · <kbd>P</kbd> pause</p>
+    </section>
+
+    <aside class="side">
+      <section class="box">
+        <h2>Classements</h2>
+        <div class="tabs" role="tablist" aria-label="Type de classement">
+          <button role="tab" aria-selected="true" data-sort="score">Score</button>
+          <button role="tab" aria-selected="false" data-sort="doors">Portes</button>
+          <button role="tab" aria-selected="false" data-sort="level">Niveau</button>
+          <button role="tab" aria-selected="false" data-sort="walls">Murs cassés</button>
+        </div>
+        <p class="source" id="lb-source"></p>
+        <ol class="board-list" id="lb"></ol>
+      </section>
+      <section class="box">
+        <h2>Les portes</h2>
+        <ul class="legend">
+          <li><i style="--c:#ff5a4a"></i>Rouge</li><li><i style="--c:#57e06a"></i>Verte</li><li><i style="--c:#4fb8ff"></i>Bleue</li>
+          <li><i style="--c:#ffe66d"></i>Jaune</li><li><i style="--c:#b388ff"></i>Violette</li>
+        </ul>
+        <p class="note">L'effet d'une couleur change toutes les 15 secondes, et chaque porte change encore après chaque passage. Certaines suites de couleurs déclenchent un effet secret.</p>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="help">
+    <h2>Comment jouer</h2>
+    <ul>
+      <li><strong>But :</strong> atteindre la machine dorée avant la fin du chrono. Chaque sortie ouvre un labyrinthe plus grand.</li>
+      <li><strong>Portes :</strong> les franchir déclenche un effet (bonus, malus, commandes inversées, téléportation, tirs spéciaux…). La couleur ne garantit rien : les effets tournent.</li>
+      <li><strong>Tir :</strong> <kbd>Espace</kbd> tire devant vous, un clic tire vers le curseur. Un mur fissuré explose et ouvre un raccourci. Un mur plein vous coûte 2 secondes.</li>
+      <li><strong>Robots gardiens :</strong> dans ce mode, ils patrouillent et tirent. Un tir bien placé les met hors service.</li>
+      <li><strong>Secrets :</strong> trois suites de couleurs et un rythme de portes déclenchent des effets cachés. La liste complète est dans le README du dépôt.</li>
+    </ul>
+    <form method="dialog"><button class="btn gold">Compris</button></form>
+  </dialog>
+
+  <script type="module" src="./src/dedale.js"></script>
+</body>
+</html>

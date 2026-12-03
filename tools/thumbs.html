@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Rendu des vignettes</title>
+<style>body{background:#111;color:#eee;font:14px system-ui}canvas{width:320px;height:320px}</style></head>
+<body><p id="log">…</p><canvas id="c" width="640" height="640"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EXHIBITS } from '../src/exhibits.js';
+import { WINGS } from '../src/wings-data.js';
+
+const names = [...EXHIBITS.map((e) => e.model), ...WINGS.flatMap((w) => w.exhibits.map((e) => e.model))];
+const canvas = document.getElementById('c'), log = document.getElementById('log');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(640, 640, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3, 5, 4); scene.add(key);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const done = [];
+for (const name of names) {
+  log.textContent = `Rendu de ${name} (${done.length + 1}/${names.length})`;
+  const gltf = await loader.loadAsync(`../models/${name}.glb`);
+  const obj = gltf.scene; scene.add(obj);
+  const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const r = size.length() / 2, d = r / Math.sin(THREE.MathUtils.degToRad(15)) * 1.04;
+  camera.position.set(c.x + d * 0.55, c.y + d * 0.28, c.z + d * 0.78); camera.lookAt(c);
+  renderer.render(scene, camera);
+  const blob = await new Promise((res) => canvas.toBlob(res, 'image/webp', 0.9));
+  await fetch(`/__thumb?name=${name}`, { method: 'POST', body: blob });
+  scene.remove(obj);
+  obj.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) o.material[k]?.dispose(); o.material.dispose(); } });
+  done.push(name);
+}
+log.textContent = `Terminé : ${done.length} vignettes`; window.__done = done.length;
+</script></body></html>

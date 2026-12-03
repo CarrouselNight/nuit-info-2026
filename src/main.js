@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -11,10 +12,15 @@ import { EXHIBITS, MUSEUM } from './exhibits.js';
 import { initGame } from './game.js';
 import { initDecor } from './decor.js';
 import { initWings } from './wings.js';
+import { startWarp } from './warp.js';
 
 const world = {}; // tout ce que le mini-jeu a besoin de connaître du musée
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const params = new URLSearchParams(location.search);
+// venu de la page d'accueil par la machine : le tunnel continue pendant le chargement
+const arriving = params.has('arrive') && !reducedMotion;
+const arrivalWarp = arriving ? startWarp(document.getElementById('loader-warp')) : null;
+if (arriving) { arrivalWarp.setSpeed(7); document.getElementById('loader-text').textContent = 'Arrivée en 2046…'; }
 
 // ───────────────────────── Dimensions de la galerie (mètres) ─────────────────────────
 const HALL = 8;        // demi-largeur de la nef
@@ -37,6 +43,7 @@ renderer.shadowMap.autoUpdate = false; // scène statique : ombres calculées un
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fb8d8);
+scene.fog = new THREE.FogExp2(0xc8d8ea, 0.0022); // brume de distance : les tours lointaines s'estompent
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
 camera.rotation.order = 'YXZ';
 
@@ -66,11 +73,11 @@ function pbr(name, opts = {}) {
 
 // ───────────────────────── Matériaux ─────────────────────────
 const M = {
-  floor: pbr('concrete_floor_02', { roughness: 0.3, color: 0x2b323c, envMapIntensity: 1.5, normalScale: new THREE.Vector2(0.15, 0.15) }),
-  frame: new THREE.MeshStandardMaterial({ color: 0xc9cfd8, roughness: 0.36, metalness: 0.05 }),
-  panel: new THREE.MeshStandardMaterial({ color: 0x0f141b, roughness: 0.38, metalness: 0.3 }),
+  floor: pbr('concrete_floor_02', { roughness: 0.3, color: 0x39424f, envMapIntensity: 1.5, normalScale: new THREE.Vector2(0.15, 0.15), transparent: true }),
+  frame: new THREE.MeshStandardMaterial({ color: 0xc9cfd8, roughness: 0.72, metalness: 0.05, roughnessMap: tex('concrete_floor_02_arm'), normalMap: tex('concrete_floor_02_nor'), normalScale: new THREE.Vector2(0.1, 0.1) }),
+  panel: new THREE.MeshStandardMaterial({ color: 0x0f141b, roughness: 0.2, metalness: 0.55, envMapIntensity: 1.4 }),
   marble: new THREE.MeshStandardMaterial({ color: 0xc4cad3, roughness: 0.22, metalness: 0.02 }),
-  pane: new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide }),
+  pane: new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.12, roughness: 0.03, metalness: 0, envMapIntensity: 2.4, depthWrite: false, side: THREE.DoubleSide }),
   metal: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.45, metalness: 0.85 }),
   brass: new THREE.MeshStandardMaterial({ color: 0xc9a35a, roughness: 0.28, metalness: 1 }),
   glass: new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, roughness: 0.03, metalness: 0, envMapIntensity: 2.2, depthWrite: false, side: THREE.DoubleSide }),
@@ -155,15 +162,33 @@ function glass(w, h, x, y, z, axis) {
   return m;
 }
 const thin = { cast: false, receive: false };
+let mirror = null;
 
 function buildArchitecture() {
   // Sol clair + terrasse qui déborde à l'extérieur
   const fg = new THREE.PlaneGeometry(BAY * 2 + 0.8, ZMAX - ZMIN + 0.8);
   fg.rotateX(-Math.PI / 2);
   worldUV(fg, 4);
+  // grandes dalles de pierre sombre : léger écart de teinte d'une dalle à l'autre, joints fins
+  const slabs = canvasTexture(1024, 1024, (ctx, w) => {
+    const n = 4, c = w / n;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const v = 200 + Math.random() * 45;
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`; ctx.fillRect(x * c, y * c, c, c);
+      for (let i = 0; i < 26; i++) { ctx.fillStyle = `rgba(${Math.random() < 0.5 ? 255 : 0},${Math.random() < 0.5 ? 255 : 0},255,0.02)`; ctx.beginPath(); ctx.ellipse(x * c + Math.random() * c, y * c + Math.random() * c, 20 + Math.random() * 90, 6 + Math.random() * 30, Math.random() * 3, 0, 7); ctx.fill(); }
+    }
+    ctx.strokeStyle = 'rgba(20,24,30,0.9)'; ctx.lineWidth = 3;
+    for (let i = 0; i <= n; i++) { ctx.beginPath(); ctx.moveTo(i * c, 0); ctx.lineTo(i * c, w); ctx.moveTo(0, i * c); ctx.lineTo(w, i * c); ctx.stroke(); }
+  });
+  slabs.wrapS = slabs.wrapT = THREE.RepeatWrapping;
+  M.floor.map = slabs;
   const floor = new THREE.Mesh(fg, M.floor);
-  floor.receiveShadow = true; floor.name = 'floor';
+  floor.receiveShadow = true; floor.name = 'floor'; floor.renderOrder = -1;
   scene.add(floor);
+  // sous le sol poli, un miroir : la galerie s'y reflète (qualité haute uniquement)
+  mirror = new Reflector(new THREE.PlaneGeometry(BAY * 2 + 0.8, ZMAX - ZMIN + 0.8), { textureWidth: 1024, textureHeight: 1024, clipBias: 0.003, color: 0x7d8794 });
+  mirror.rotation.x = -Math.PI / 2; mirror.position.y = -0.006; mirror.userData.noAO = true;
+  scene.add(mirror);
   box(25.5, 0.7, 48.5, M.frame, 0, -0.36, 0, { cast: false });
   box(26.5, 0.12, 49.5, M.cyan, 0, -0.78, 0, thin); // liseré lumineux sous la terrasse
 
@@ -848,7 +873,7 @@ function buildUI() {
 }
 
 // ───────────────────────── Qualité ─────────────────────────
-let composer, gtao, bloom, quality = 'high', autoQuality = true, useComposer = true;
+let composer, gtao, bloom, lens, quality = 'high', autoQuality = true, useComposer = true;
 let acc = 0, frames = 0, settle = 0;
 function buildComposer() {
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
@@ -864,6 +889,26 @@ function buildComposer() {
   composer.addPass(gtao);
   bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.6, 3.0);
   composer.addPass(bloom);
+  // « objectif » : netteté accentuée, vignette, grain fin et très légère aberration chromatique en bord d'image
+  lens = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2(1, 1) }, time: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse; uniform vec2 px; uniform float time; varying vec2 vUv;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){
+        vec2 d = vUv - 0.5; float r2 = dot(d, d);
+        vec2 ca = d * r2 * 0.004;
+        vec3 c = vec3(texture2D(tDiffuse, vUv + ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - ca).b);
+        vec3 n = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb
+               + texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb;
+        c = max(c + clamp((c * 4.0 - n) * 0.34, -0.3, 0.3), 0.0);
+        c *= 1.0 - r2 * 0.5;
+        c += (hash(vUv * 1000.0 + time) - 0.5) * 0.02 * (0.35 + c);
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+  composer.addPass(lens);
   composer.addPass(new OutputPass());
 }
 function setQuality(q) {
@@ -874,6 +919,8 @@ function setQuality(q) {
   useComposer = !lite;
   gtao.enabled = q === 'high';
   shafts.visible = !lite;
+  if (mirror) { mirror.visible = q === 'high'; M.floor.opacity = q === 'high' ? 0.88 : 1; }
+  scene.backgroundIntensity = lite ? 1.0 : 1.25;
   // lumières : toutes en haute, une par objet en moyenne, aucune en léger (nappes peintes à la place)
   for (const s of spots) s.visible = q === 'high' || (q === 'medium' && s.userData.tier === 'key');
   pools.visible = q !== 'high';
@@ -904,6 +951,7 @@ function resize() {
   renderer.setSize(w, h, false);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(w, h);
+  const pr = renderer.getPixelRatio(); lens.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr));
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
@@ -911,12 +959,14 @@ addEventListener('resize', resize);
 // ───────────────────────── Environnement capturé dans la salle ─────────────────────────
 function captureEnvironment() {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+  const cubeRT = new THREE.WebGLCubeRenderTarget(quality === 'high' ? 512 : 256, { type: THREE.HalfFloatType });
   const cube = new THREE.CubeCamera(0.1, 100, cubeRT);
   cube.position.set(0, 2.2, 1.5);
   shafts.visible = false;
+  const hadMirror = mirror?.visible; if (mirror) mirror.visible = false;
   renderer.shadowMap.needsUpdate = true;
   cube.update(renderer, scene);
+  if (mirror) mirror.visible = hadMirror;
   const env = pmrem.fromCubemap(cubeRT.texture).texture;
   scene.environment = env;
   scene.environmentIntensity = quality === 'eco' ? 0 : 0.6;
@@ -937,10 +987,16 @@ async function init() {
   addDust();
   addClouds();
 
-  new RGBELoader(manager).load('./textures/sky_1k.hdr', (t) => {
-    t.mapping = THREE.EquirectangularReflectionMapping;
-    scene.background = t; scene.backgroundIntensity = 1.1; world.skyTex = t;
-  });
+  // ciel : 4K sur les machines qui suivent, 2K sinon ; ombres adoucies en qualité haute
+  const startQ = params.get('q') || guessQuality();
+  if (startQ === 'high') renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (startQ === 'low' || startQ === 'eco') { // machines modestes : matériaux allégés dès le départ
+    for (const m of [M.frame, M.floor]) { m.normalMap = null; m.roughnessMap = null; }
+    M.frame.roughness = 0.45;
+  }
+  const sky = texLoader.load(`./textures/${startQ === 'high' || startQ === 'medium' ? 'sky_4k' : 'sky_2k'}.webp`);
+  sky.mapping = THREE.EquirectangularReflectionMapping; sky.colorSpace = THREE.SRGBColorSpace;
+  scene.background = sky; world.skyTex = sky;
 
   const jobs = EXHIBITS.map((ex) => placeExhibit(ex));
   // Accueil : comptoir, robot guide, plantes
@@ -974,7 +1030,7 @@ async function init() {
 
   buildUI();
   if (params.get('q')) autoQuality = false;
-  setQuality(params.get('q') || guessQuality());
+  setQuality(startQ);
   updateMovement(0);
   captureEnvironment();
   renderer.shadowMap.needsUpdate = true;
@@ -987,8 +1043,20 @@ async function init() {
   if (params.get('stop')) focusStop(Number(params.get('stop')));
 
   loaderText.textContent = 'Bienvenue.';
-  $('loader').classList.add('done');
-  setTimeout(() => $('loader').remove(), 1200);
+  if (arriving) {
+    // sortie du tunnel : éclair blanc qui se dissipe et champ de vision qui se resserre
+    const flash = document.createElement('div'); flash.id = 'arrival-flash'; document.body.append(flash);
+    camera.fov = 104; camera.updateProjectionMatrix();
+    let k = 0;
+    const settle = (dt) => { k = Math.min(1, k + dt / 1.8); camera.fov = 104 - 42 * (1 - (1 - k) ** 3); camera.updateProjectionMatrix(); if (k >= 1) animated.splice(animated.indexOf(settle), 1); };
+    animated.push(settle);
+    requestAnimationFrame(() => requestAnimationFrame(() => { flash.style.opacity = '0'; }));
+    setTimeout(() => { flash.remove(); arrivalWarp.stop(); }, 1800);
+    $('loader').remove();
+  } else {
+    $('loader').classList.add('done');
+    setTimeout(() => $('loader').remove(), 1200);
+  }
   window.__museum = { scene, camera, renderer, state, stops, focusStop, setQuality };
   renderer.setAnimationLoop(frame);
 }
@@ -999,6 +1067,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
   updateMovement(dt);
   for (const a of animated) a(dt, t);
+  if (!reducedMotion) lens.uniforms.time.value = t % 10;
   if (useComposer) composer.render(dt); else renderer.render(scene, camera);
 
   if (autoQuality && document.visibilityState === 'visible') {

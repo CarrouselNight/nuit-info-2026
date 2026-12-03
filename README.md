@@ -27,7 +27,10 @@ Musée des Réussites de l'Humanité (2006 — 2046) : visite 3D dans le navigat
 npm install
 npm run dev      # en local
 npm run build    # site statique complet dans dist/
+npm start        # sert dist/ et le classement du Dédale (Node, sans dépendance, port 3000 ou variable PORT)
 ```
+
+Le site a trois pages : `index.html` (accueil et catalogue des inventions), `musee.html` (visite 3D) et `dedale.html` (le Dédale du Temps).
 
 - `src/main.js` : la galerie 3D, l'éclairage, la visite et les niveaux de qualité
 - `src/exhibits.js` : la liste des œuvres (nom, année, texte, emplacement)
@@ -63,3 +66,40 @@ Quatre pavillons sous dôme sont reliés à la galerie par des passerelles exté
 | Atelier Numérique | Numérique et IA | Smartphone tactile (2007), imprimante 3D de bureau (2009), casque de réalité virtuelle (2016), IA générative (2022) | Tuteur de Poche (2031), Hologramme de Salon (2036) |
 
 Le contenu des salles est décrit dans `src/wings-data.js`, leur construction dans `src/wings.js`.
+
+## La page d'accueil
+
+`index.html` présente le projet et répertorie les 32 inventions, avec pour chacune une image rendue à partir de son modèle 3D
+(dossier `public/thumbs/`, régénérable en ouvrant `tools/thumbs.html` pendant `npm run dev`). Filtres par salle et par époque.
+Le bouton « Commencer la visite » joue l'entrée dans la machine à remonter le temps, puis un tunnel qui se prolonge pendant le chargement du musée.
+
+## Défi « Dédale emagresal of ze night » : le Dédale du Temps
+
+Page : `dedale.html` (bouton « Jouer au Dédale » sur l'accueil). Code : `src/dedale.js`.
+
+**Lancer une partie** : saisir un pseudo, choisir le mode (solo, ou avec les robots gardiens), cliquer sur « Jouer ». Le bouton « Aide » rappelle les règles.
+
+**But** : atteindre la machine dorée avant la fin du chrono (75 s par niveau). Chaque sortie donne 200 points plus 5 points par seconde restante, et ouvre un labyrinthe plus grand.
+
+**Commandes** : Z Q S D ou flèches pour se déplacer, Espace pour tirer devant soi, clic pour tirer vers le curseur, P pour la pause. Un pavé tactile s'affiche sur téléphone.
+
+**Murs** : un mur fissuré explose (+15 points) et ouvre un raccourci. Tirer dans un mur plein coûte 2 secondes.
+
+**Portes** : cinq couleurs. L'effet d'une porte dépend de sa couleur, d'un décalage commun qui avance toutes les 15 secondes, et du nombre de fois où cette porte a déjà été franchie : sa couleur ne suffit donc pas à savoir ce qu'elle fera.
+Les 15 effets : bonus +60, malus −40, commandes inversées (8 s), points inversés (10 s), téléportation, turbo (8 s), glu (6 s), triple tir (12 s), tir perforant (12 s), boussole qui trace le chemin (6 s), brouillard (8 s), +8 s, −6 s, klaxon (+10 et un son), clé d'or (annule le prochain malus).
+
+**Séquences cachées**
+
+| Suite de portes | Effet |
+|---|---|
+| Rouge, puis verte, puis bleue | « Arc-en-ciel » : +300 points et les murs fissurés s'allument pendant 6 s |
+| Trois portes de la même couleur d'affilée | « Passe-muraille » : on traverse les murs pendant 5 s |
+| Jaune, jaune, puis violette | « La Faille » : téléportation juste à côté de la machine |
+| Cinq portes en moins de 8 secondes | « Frénésie » : points doublés pendant 10 s |
+
+**Robots gardiens** (mode dédié) : ils patrouillent et tirent quand ils vous voient en ligne droite (−25 points). Les toucher coûte 30 points. Un tir les met hors service (+40).
+
+**Classements** : score, portes franchies, niveau atteint, murs cassés. Ils sont envoyés à `/api/scores` quand le site est servi par `npm start` ;
+sinon ils sont gardés dans le navigateur, et la page l'indique.
+
+**Sons** : effets et musique sont synthétisés dans le navigateur (aucun fichier audio).

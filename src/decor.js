@@ -271,7 +271,8 @@ export async function initDecor(w) {
     w.hemi.color.copy(on ? new THREE.Color(0x3a5488) : day.hemiC); w.hemi.groundColor.copy(on ? new THREE.Color(0x1a2030) : day.hemiG);
     renderer.toneMappingExposure = on ? day.exposure * 1.25 : day.exposure;
     for (const c of w.clouds || []) c.material.color.set(on ? 0x1c2a4a : 0xffffff);
-    M.pane.opacity = on ? 0.16 : 0.1;
+    M.pane.opacity = on ? 0.18 : 0.12;
+    scene.fog?.color.set(on ? 0x070b14 : 0xc8d8ea);
     scene.environment = null; scene.environmentIntensity = 0.3;
     w.captureEnvironment(); w.applyNight();
     renderer.shadowMap.needsUpdate = true;

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Musée des Réussites de l'Humanité · 2006 — 2046</title>
+  <meta name="description" content="Visite 3D du musée des réussites de l'Humanité, de 2006 à 2046. La Nuit de l'Info 2026.">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <canvas id="scene" aria-label="Vue 3D de la galerie du musée. Utilisez la liste des œuvres pour naviguer au clavier." tabindex="0"></canvas>
+
+  <div id="loader" role="status" aria-live="polite">
+    <canvas id="loader-warp" aria-hidden="true"></canvas>
+    <div class="loader-box">
+      <p class="loader-kicker">La Nuit de l'Info 2026</p>
+      <h1>Musée des Réussites de l'Humanité</h1>
+      <p class="loader-years">2006 — 2046</p>
+      <div class="bar"><div id="bar-fill"></div></div>
+      <p id="loader-text">Ouverture des portes…</p>
+    </div>
+  </div>
+
+  <header id="topbar">
+    <div class="brand">
+      <a class="home" href="./index.html" aria-label="Retour à la page d'accueil">← Accueil</a>
+      <strong>Musée des Réussites de l'Humanité</strong>
+      <span>2006 — 2046</span>
+    </div>
+    <div class="actions">
+      <button id="btn-night" aria-pressed="false">Nuit</button>
+      <button id="btn-list" aria-expanded="false" aria-controls="panel-list">Œuvres</button>
+      <label class="quality">Qualité
+        <select id="quality">
+          <option value="auto">Auto</option>
+          <option value="high">Haute</option>
+          <option value="medium">Moyenne</option>
+          <option value="low">Légère</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <nav id="panel-list" hidden aria-label="Liste des œuvres">
+    <h2>Parcours</h2>
+    <ol id="exhibit-list"></ol>
+    <h2>Salles thématiques</h2>
+    <ol id="room-list"></ol>
+  </nav>
+
+  <aside id="info" hidden aria-live="polite" aria-labelledby="info-title">
+    <button id="info-close" aria-label="Fermer la fiche">×</button>
+    <p id="info-year"></p>
+    <h2 id="info-title"></h2>
+    <p id="info-tagline"></p>
+    <p id="info-text"></p>
+    <button id="info-run">▶ Mettre en marche</button>
+    <div class="info-nav">
+      <button id="prev">← Précédente</button>
+      <button id="next">Suivante →</button>
+    </div>
+  </aside>
+
+  <div id="bubble" role="status" aria-live="polite" hidden><strong id="bubble-who"></strong><span id="bubble-text"></span></div>
+
+  <footer id="hint">
+    <span><kbd>Glisser</kbd> regarder</span>
+    <span><kbd>Z Q S D</kbd> ou <kbd>flèches</kbd> se déplacer</span>
+    <span><kbd>Clic</kbd> sur le sol ou une œuvre</span>
+    <button id="tour">Visite guidée</button>
+    <button id="play">Casse-musée</button>
+  </footer>
+
+  <section id="game-hud" hidden aria-label="Casse-musée">
+    <div class="g-stats" aria-live="polite">
+      <span id="g-lives"></span>
+      <span id="g-left"></span>
+      <span id="g-powers"></span>
+    </div>
+    <div class="g-score-box" aria-live="polite"><span class="g-score-label">Score</span><strong id="g-score">0</strong></div>
+    <div class="g-buttons">
+      <button id="g-jump">Sauter</button>
+      <button id="g-quit">Quitter le jeu</button>
+    </div>
+    <div id="g-cross" aria-hidden="true"></div>
+    <div id="g-msg" role="status" aria-live="assertive" hidden>
+      <h2 id="g-msg-title"></h2>
+      <p id="g-msg-text"></p>
+      <div class="g-msg-actions">
+        <button id="g-again">Rejouer</button>
+        <button id="g-repair">Réparer le musée</button>
+      </div>
+    </div>
+    <p id="g-tip"></p>
+  </section>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
