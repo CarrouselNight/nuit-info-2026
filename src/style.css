@@ -88,3 +88,7 @@ kbd { font: inherit; font-size: 12px; background: rgba(255,255,255,.12); border:
   background: var(--panel); border: 1px solid var(--line); border-radius: 999px; max-width: calc(100vw - 32px); }
 #g-tip:empty { display: none; }
 body.playing #hint, body.playing #panel-list, body.playing #info, body.playing .actions #btn-list { display: none; }
+.g-score-box { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); text-align: center; padding: 6px 30px 8px;
+  background: var(--panel); border: 2px solid var(--brass); border-radius: 18px; backdrop-filter: blur(10px); }
+.g-score-label { display: block; font-size: 12px; letter-spacing: .28em; text-transform: uppercase; color: var(--brass); }
+#g-score { display: block; font-size: clamp(34px, 6vw, 56px); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.6); }

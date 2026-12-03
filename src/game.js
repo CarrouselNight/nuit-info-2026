@@ -82,16 +82,23 @@ export async function initGame(w) {
   hand.visible = false;
   camera.add(hand); scene.add(camera);
   const load = (name, opts) => loadModel(name).then((m) => fit(m, opts)).catch(() => null);
-  const [mBtn, mRacket, mBomb, mFlask, mTrophy] = await Promise.all([
-    load('bouton', { height: 1.0 }), load('raquette', { height: 0.95 }), load('bombe', { height: 0.55 }),
-    load('fiole', { height: 0.6 }), load('trophee', { height: 0.62 }),
+  const [mBtn, mRacket, mBomb, mFlask, mTrophy, mBall] = await Promise.all([
+    load('bouton', { height: 1.0 }), load('raquette', { height: 0.8 }), load('bombe', { height: 0.55 }),
+    load('fiole', { height: 0.6 }), load('trophee', { height: 0.62 }), load('balle', { height: BALL_R * 2 }),
   ]);
+  let ballModel = null;
+  if (mBall) {
+    // la balle est centrée sur son pivot et luit de ses propres couleurs
+    mBall.children[0].position.y -= BALL_R;
+    mBall.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.userData.noAO = true; if (o.material.map) { o.material.emissiveMap = o.material.map; o.material.emissive.set(0xffffff); o.material.emissiveIntensity = 0.9; } } });
+    ballModel = mBall;
+  }
   if (mBtn) { mBtn.position.set(BX, 0, BZ); scene.add(mBtn); blob(BX, 0.004, BZ, 1.1, 1.1, 0.6); }
   if (mRacket) {
     racket = mRacket;
     racket.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.noAO = true; } });
     racket.userData.noAO = true;
-    racket.rotation.y = 2.18; // l'avant-bras arrive par la droite, la face de la raquette reste visible
+    racket.rotation.y = -0.96; // l'avant-bras part vers le joueur et sort de l'écran en bas à droite
     hand.add(racket);
   }
   // pouvoir « double balle » fait en code : deux billes brillantes
@@ -130,9 +137,16 @@ export async function initGame(w) {
   const ballGeo = new THREE.SphereGeometry(BALL_R, 24, 16);
   const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffc070, emissiveIntensity: 2.4, roughness: 0.3 });
   const ballMatBomb = new THREE.MeshStandardMaterial({ color: 0xffd0b0, emissive: 0xff3a10, emissiveIntensity: 3.2, roughness: 0.3 });
+  const haloTex = softSprite();
   function makeBall() {
-    const mesh = new THREE.Mesh(ballGeo, ballMat);
-    mesh.castShadow = false; scene.add(mesh);
+    // vraie balle modélisée (Meshy) ; à défaut, une sphère lumineuse
+    const mesh = new THREE.Group();
+    const core = ballModel ? ballModel.clone() : new THREE.Mesh(ballGeo, ballMat);
+    mesh.add(core);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xffb060, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.scale.setScalar(BALL_R * 7); halo.userData.noAO = true; mesh.add(halo);
+    mesh.userData = { core, halo, spin: new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6) };
+    scene.add(mesh);
     const b = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), speed: SPEED0, cool: 0, targetY: 1.8, held: false };
     g.balls.push(b);
     return b;
@@ -219,6 +233,45 @@ export async function initGame(w) {
     for (const s of stops) if (s.alive && s.box.distanceToPoint(at) < 7.5) damage(s, 3);
   }
 
+  // ───────────── Surbrillance des cibles ─────────────
+  // chaque œuvre encore debout luit, porte un cadre lumineux et une flèche au-dessus d'elle
+  const markGeo = new THREE.ConeGeometry(0.22, 0.45, 4);
+  const markMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd23a).multiplyScalar(3) });
+  function buildMarks(s) {
+    const size = s.box.getSize(new THREE.Vector3()), c = s.box.getCenter(new THREE.Vector3());
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(size.x + 0.15, size.y + 0.1, size.z + 0.15)), new THREE.LineBasicMaterial({ color: 0xffd23a, transparent: true }));
+    frame.position.copy(c);
+    const arrow = new THREE.Mesh(markGeo, markMat);
+    arrow.rotation.x = Math.PI; arrow.position.set(c.x, s.box.max.y + 0.7, c.z); arrow.userData.noAO = true;
+    const mats = [];
+    s.parts[0].traverse((o) => { if (o.isMesh && o.material?.isMeshStandardMaterial) mats.push(o.material); });
+    s.marks = { frame, arrow, mats, baseY: s.box.max.y + 0.7 };
+    frame.visible = arrow.visible = false;
+    scene.add(frame, arrow);
+  }
+  function setHighlights(on) {
+    for (const s of stops) {
+      if (!s.marks) buildMarks(s);
+      for (const m of s.marks.mats) {
+        if (on && !m.emissiveMap && m.map) { m.emissiveMap = m.map; m.needsUpdate = true; }
+        m.emissive.set(on ? 0xffffff : 0x000000); m.emissiveIntensity = on ? 0.4 : 1;
+      }
+      s.marks.frame.visible = s.marks.arrow.visible = on && s.alive;
+    }
+  }
+  function updateHighlights(t) {
+    const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+    for (const s of stops) {
+      if (!s.marks) continue;
+      const on = s.alive && !g.over;
+      s.marks.frame.visible = s.marks.arrow.visible = on;
+      if (!on) continue;
+      s.marks.arrow.position.y = s.marks.baseY + Math.sin(t * 3 + s.box.min.z) * 0.12;
+      s.marks.frame.material.opacity = 0.45 + pulse * 0.55;
+      for (const m of s.marks.mats) m.emissiveIntensity = 0.28 + pulse * 0.4;
+    }
+  }
+
   // ───────────── Pouvoirs au sol ─────────────
   const ringGeo = new THREE.RingGeometry(0.42, 0.55, 40);
   function spawnPickup() {
@@ -258,7 +311,7 @@ export async function initGame(w) {
   function tip(text, ms) { $('g-tip').textContent = text; clearTimeout(tipTimer); if (ms) tipTimer = setTimeout(() => { $('g-tip').textContent = ''; }, ms); }
   function refreshHud() {
     $('g-lives').textContent = `Vies : ${'●'.repeat(Math.max(0, g.lives))}${'○'.repeat(Math.max(0, 3 - g.lives))}`;
-    $('g-score').textContent = `Score : ${g.score}`;
+    $('g-score').textContent = g.score;
     $('g-left').textContent = `Œuvres restantes : ${stops.filter((s) => s.alive).length}`;
     const pw = [];
     if (g.explosive) pw.push(`Explosive ×${g.explosive}`);
@@ -281,6 +334,7 @@ export async function initGame(w) {
     for (const p of g.pickups) scene.remove(p.grp);
     Object.assign(g, { active: true, over: false, lives: 3, score: 0, t0: performance.now(), pickups: [], spawnIn: 7, explosive: 0, bigBall: 0, bigRacket: 0, vy: 0, serveBall: null, doorTarget: 1, extraOnServe: false });
     resetExhibits();
+    setHighlights(true);
     msg.hidden = true; hud.hidden = false; document.body.classList.add('playing');
     rift.visible = true; hand.visible = true;
     state.zone = null; state.speed = 6.5;
@@ -296,7 +350,8 @@ export async function initGame(w) {
     g.pickups = []; g.serveBall = null; g.doorTarget = 0;
     resetExhibits();
     hud.hidden = true; msg.hidden = true; hand.visible = false; document.body.classList.remove('playing');
-    state.zone = null; state.speed = 3.6; state.jump = 0; g.vy = 0;
+    state.zone = null; state.speed = 3.6;
+    setHighlights(false);
     document.exitPointerLock?.(); tip('');
   }
   function win() {
@@ -313,7 +368,14 @@ export async function initGame(w) {
     beep(220, 0.5, 'sawtooth', 0.08, -150);
     showMsg('La faille a tout avalé', `Score : ${g.score}. Il restait ${stops.filter((s) => s.alive).length} œuvre(s) debout.`);
   }
-  function jump() { if (g.active && !g.over && state.jump === 0) { g.vy = 6.4; beep(380, 0.05, 'sine', 0.04, 200); } }
+  function jump() {
+    if (g.over || state.tween) return;
+    const max = g.active ? 2 : 1; // double saut pendant le casse-musée, saut simple en visite
+    if (state.jump === 0) g.jumps = 0;
+    if (g.jumps >= max) return;
+    g.jumps++; g.vy = g.jumps === 2 ? 6.0 : 6.4;
+    beep(g.jumps === 2 ? 520 : 380, 0.05, 'sine', 0.04, 200);
+  }
 
   $('play').addEventListener('click', start);
   $('g-again').addEventListener('click', start);
@@ -321,11 +383,14 @@ export async function initGame(w) {
   $('g-quit').addEventListener('click', quit);
   $('g-jump').addEventListener('click', jump);
   w.onClick = (p) => {
-    if (g.active) { if (!g.over) { if (g.serveBall) serve(); else if (matchMedia('(pointer: fine)').matches && !document.pointerLockElement) canvas.requestPointerLock?.(); } return true; }
+    if (g.active) { if (!g.over) { if (matchMedia('(pointer: fine)').matches && !document.pointerLockElement) canvas.requestPointerLock?.(); return true; } return true; }
     if (p?.action === 'game') { start(); return true; }
     return false;
   };
+  // en jeu, n'importe quel clic sur la scène lance la balle (même souris verrouillée)
+  canvas.addEventListener('pointerdown', () => { if (g.active && !g.over && g.serveBall && !state.tween) serve(); });
   addEventListener('keydown', (e) => {
+    if (!g.active) { if (e.code === 'Space' && !e.target.closest('button, select, input')) { e.preventDefault(); jump(); } }
     if (!g.active || g.over) { if (e.code === 'KeyE' && !g.active && Math.hypot(state.pos.x - BX, state.pos.z - BZ) < 2.5) start(); return; }
     if (e.code === 'Space') { e.preventDefault(); jump(); }
     if ((e.code === 'Enter' || e.code === 'KeyE') && !e.target.closest('button')) serve();
@@ -394,7 +459,7 @@ export async function initGame(w) {
 
   // ───────────── Boucle ─────────────
   const doorBase = w.doors.map((d) => d.position.x);
-  const restPos = new THREE.Vector3(0.36, -0.56, -0.62);
+  const restPos = new THREE.Vector3(0.42, -0.62, -0.58);
   animated.push((dt, t) => {
     // vantaux du mur d'entrée
     if (g.doorK !== g.doorTarget) {
@@ -405,13 +470,13 @@ export async function initGame(w) {
     }
     if (rift.visible) riftMat.uniforms.t.value = t;
     updateShards(dt);
-    if (!g.active) return;
-
-    // saut
+    // saut (aussi pendant la visite)
     if (g.vy !== 0 || state.jump > 0) {
       state.jump += g.vy * dt; g.vy -= 17 * dt;
-      if (state.jump <= 0) { state.jump = 0; g.vy = 0; }
+      if (state.jump <= 0) { state.jump = 0; g.vy = 0; g.jumps = 0; }
     }
+    if (!g.active) return;
+    updateHighlights(t);
     // raquette en main
     if (racket) {
       g.swing = Math.max(0, g.swing - dt * 3.2);
@@ -419,18 +484,19 @@ export async function initGame(w) {
       const big = g.bigRacket > 0 ? 1.6 : 1;
       hand.scale.setScalar(THREE.MathUtils.lerp(hand.scale.x, big, 0.15));
       hand.position.set(restPos.x - sw * 0.16, restPos.y + sw * 0.1 + Math.sin(t * 1.8) * 0.006, restPos.z - sw * 0.22);
-      hand.rotation.set(-0.25 - sw * 0.75, 0.25 + sw * 0.5, -0.12);
+      hand.rotation.set(-0.12 - sw * 0.8, sw * 0.45, -0.1 - sw * 0.2);
     }
     if (g.over) return;
 
     g.bigBall = Math.max(0, g.bigBall - dt); g.bigRacket = Math.max(0, g.bigRacket - dt);
     const scale = g.bigBall > 0 ? 2.3 : 1, r = BALL_R * scale;
     for (const b of [...g.balls]) {
-      b.mesh.material = g.explosive > 0 ? ballMatBomb : ballMat;
+      b.mesh.userData.halo.material.color.set(g.explosive > 0 ? 0xff3a10 : 0xffb060);
+      if (!b.held && !w.reducedMotion) { const c = b.mesh.userData.core, sp = b.mesh.userData.spin; c.rotation.x += sp.x * dt; c.rotation.y += sp.y * dt; }
       b.mesh.scale.setScalar(THREE.MathUtils.lerp(b.mesh.scale.x, scale, 0.2));
       if (b.held) {
         camera.getWorldDirection(forward);
-        b.pos.copy(camera.position).addScaledVector(forward, 1.5); b.pos.y -= 0.25;
+        b.pos.copy(camera.position).addScaledVector(forward, 2.3); b.pos.y -= 0.3;
       } else {
         b.cool -= dt;
         const steps = Math.max(1, Math.ceil((b.speed * dt) / 0.25));

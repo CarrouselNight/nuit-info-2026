@@ -650,7 +650,7 @@ function pick(e) {
   return null;
 }
 canvas.addEventListener('pointerdown', (e) => {
-  canvas.setPointerCapture(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* refusé quand la souris est verrouillée par le jeu */ }
   drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false };
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -663,7 +663,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) { drag.moved = true; state.tween = null; }
   if (drag.moved) {
     const k = 0.0032 * (camera.fov / 62);
-    state.yaw += dx * k; state.pitch = THREE.MathUtils.clamp(state.pitch + dy * k, -1.2, 1.2);
+    state.yaw -= dx * k; state.pitch = THREE.MathUtils.clamp(state.pitch - dy * k, -1.2, 1.2);
   }
 });
 canvas.addEventListener('pointerup', (e) => {
