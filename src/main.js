@@ -10,6 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { EXHIBITS, MUSEUM } from './exhibits.js';
 import { initGame } from './game.js';
 import { initDecor } from './decor.js';
+import { initWings } from './wings.js';
 
 const world = {}; // tout ce que le mini-jeu a besoin de connaître du musée
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -173,9 +174,13 @@ function buildArchitecture() {
       box(0.04, H - 1.4, 0.1, M.cyan, s * 7.985, H / 2, z, thin);
     }
     // Vitrages du hall d'entrée et du fond
-    glass(10.75, H, s * HALL, H / 2, 16.625, 'x');
-    glass(6.75, H, s * HALL, H / 2, -18.625, 'x');
-    for (const z of [13.9, 16.6, 19.3, 22, -17.5, -19.75, -22]) box(0.14, H, 0.14, M.frame, s * HALL, H / 2, z);
+    // (découpés autour des portes qui mènent aux passerelles, en z = ±18,2)
+    glass(5.45, H, s * HALL, H / 2, 13.975, 'x');
+    glass(2.3, H, s * HALL, H / 2, 20.85, 'x');
+    glass(2.3, H, s * HALL, H / 2, -20.85, 'x');
+    glass(1.45, H, s * HALL, H / 2, -15.975, 'x');
+    for (const zc of [18.2, -18.2]) glass(3, H - 3.6, s * HALL, (H + 3.6) / 2, zc, 'x');
+    for (const z of [13.9, 16.7, 19.7, 22, -16.7, -19.7, -22]) box(0.14, H, 0.14, M.frame, s * HALL, H / 2, z);
     // Alcôves : fond sombre, toit blanc, bandeau LED, vitrage haut
     for (const c of BAYS) {
       box(0.08, BAY_H, 5.5, M.panel, s * (BAY - 0.04), BAY_H / 2, c);
@@ -215,7 +220,7 @@ function buildArchitecture() {
   });
 
   // Grandes arches extérieures qui enjambent la galerie
-  for (const z of [-20, -12, -4, 4, 12, 20]) {
+  for (const z of [-21.5, -12, -4, 4, 12, 21.5]) {
     const pts = [];
     for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push(new THREE.Vector3(-14.5 + 29 * t, 16 * 4 * t * (1 - t) - 1.6, z)); }
     const arch = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 56, 0.32, 10), M.frame);
@@ -237,7 +242,7 @@ function buildArchitecture() {
   }
 
   // Panneaux suspendus du hall
-  box(0.08, 3.7, 10.7, M.panel, HALL - 0.12, 5.0, 15.6);
+  box(0.08, 3.5, 10.7, M.panel, HALL - 0.12, 6.3, 14.2);
   wallText(10, 3, (ctx, w, h) => {
     ctx.fillStyle = '#f4efe6';
     ctx.textBaseline = 'alphabetic';
@@ -247,10 +252,10 @@ function buildArchitecture() {
     ctx.fillStyle = '#d2ab60';
     ctx.font = `600 ${h * 0.09}px ${SANS}`;
     ctx.fillText('2 0 0 6   —   2 0 4 6', 4, h * 0.76);
-  }, HALL - 0.17, 5.0, 15.6, -Math.PI / 2);
+  }, HALL - 0.17, 6.3, 14.2, -Math.PI / 2);
 
-  box(0.08, 4.3, 8.2, M.panel, -HALL + 0.12, 3.6, 15.6);
-  wallText(7.5, 3.6, (ctx, w, h) => {
+  box(0.08, 4.0, 8.2, M.panel, -HALL + 0.12, 6.4, 15.4);
+  wallText(7.5, 3.4, (ctx, w, h) => {
     ctx.fillStyle = '#d2ab60';
     ctx.font = `600 ${h * 0.055}px ${SANS}`;
     ctx.fillText('S O U V E N I R S   D U   F U T U R', 0, h * 0.1);
@@ -260,7 +265,7 @@ function buildArchitecture() {
     ctx.fillStyle = '#b9c0cc';
     ctx.font = `400 ${h * 0.062}px ${SANS}`;
     wrapText(ctx, "Nos souvenirs s'effacent déjà. Cette galerie suspendue conserve ce que nous avons pu rapporter : des inventions, des découvertes et quelques hasards heureux.", 0, y + h * 0.05, w * 0.95, h * 0.09);
-  }, -HALL + 0.17, 3.6, 15.6, Math.PI / 2);
+  }, -HALL + 0.17, 6.4, 15.4, Math.PI / 2);
 
   wallText(9, 2.4, (ctx, w, h) => {
     ctx.fillStyle = 'rgba(244,239,230,0.94)';
@@ -430,8 +435,10 @@ const proxies = [];
 const stops = []; // points de vue de la visite
 const animated = [];
 
+const modelCache = new Map();
 function loadModel(name) {
-  return new Promise((resolve, reject) => gltfLoader.load(`./models/${name}.glb`, (g) => resolve(g.scene), undefined, reject));
+  if (!modelCache.has(name)) modelCache.set(name, new Promise((resolve, reject) => gltfLoader.load(`./models/${name}.glb`, (g) => resolve(g.scene), undefined, reject)));
+  return modelCache.get(name).then((scene) => scene.clone());
 }
 function fit(obj, { height, width }) {
   const b = new THREE.Box3().setFromObject(obj);
@@ -679,6 +686,7 @@ function addShafts() {
 const state = { yaw: 0, pitch: -0.03, pos: new THREE.Vector3(0, EYE, 19.6), tween: null, jump: 0, zone: null, speed: 3.6 };
 function inside(x, z) {
   if (state.zone && (z < state.zone.zmin || z > state.zone.zmax)) return false;
+  if (!state.zone && world.wingInside?.(x, z)) return true;
   if (z < ZMIN + 0.8 || z > ZMAX - 0.8) return false;
   if (Math.abs(x) <= HALL - 0.55) return true;
   if (Math.abs(x) <= BAY - 0.6) for (const c of BAYS) if (Math.abs(z - c) <= 2.2) return true;
@@ -755,6 +763,7 @@ canvas.addEventListener('pointerup', (e) => {
     else if (p?.index !== undefined) focusStop(p.index);
     else if (p?.floor) {
       let { x, z } = p.floor;
+      if (!state.zone && world.wingInside?.(x, z)) { travel(new THREE.Vector3(x, EYE, z), null); drag = null; return; }
       x = THREE.MathUtils.clamp(x, -BAY + 0.7, BAY - 0.7); z = THREE.MathUtils.clamp(z, ZMIN + 1, ZMAX - 1);
       if (!inside(x, z)) x = THREE.MathUtils.clamp(x, -HALL + 0.7, HALL - 0.7);
       travel(new THREE.Vector3(x, EYE, z), null);
@@ -803,12 +812,17 @@ function focusStop(i) {
   current = i;
   const s = stops[i];
   travel(s.view, s.target, () => world.activate?.(s));
-  $('info-year').textContent = s.ex.year;
-  $('info-title').textContent = s.ex.name;
-  $('info-tagline').textContent = s.ex.tagline;
-  $('info-text').textContent = s.ex.text;
-  info.hidden = false;
+  showInfo(s.ex, true);
   [...list.querySelectorAll('button')].forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
+}
+function showInfo(d, canRun) {
+  $('info-year').textContent = d.year;
+  $('info-title').textContent = d.name;
+  $('info-tagline').textContent = d.tagline;
+  $('info-text').textContent = d.text;
+  $('info-run').hidden = !canRun;
+  document.querySelector('.info-nav').hidden = !canRun;
+  info.hidden = false;
 }
 function closeInfo() { info.hidden = true; }
 function buildUI() {
@@ -914,7 +928,7 @@ function captureEnvironment() {
 // ───────────────────────── Démarrage ─────────────────────────
 Object.assign(world, {
   THREE, scene, camera, renderer, canvas, state, stops, proxies, obstacles, animated, M, box, blob, fit, loadModel,
-  canvasTexture, softSprite, travel, closeInfo, wallText, wrapText, spot, sun, hemi, fills, captureEnvironment, actions: {}, reducedMotion, H, HALL, BAY, BAYS, BAY_H, ZMIN, ZMAX, EYE, SERIF, SANS,
+  canvasTexture, softSprite, travel, closeInfo, wallText, wrapText, spot, sun, hemi, fills, captureEnvironment, glass, plaque, showInfo, actions: {}, reducedMotion, H, HALL, BAY, BAYS, BAY_H, ZMIN, ZMAX, EYE, SERIF, SANS,
 });
 
 async function init() {
@@ -931,8 +945,8 @@ async function init() {
   const jobs = EXHIBITS.map((ex) => placeExhibit(ex));
   // Accueil : comptoir, robot guide, plantes
   jobs.push(loadModel('comptoir').then((m) => {
-    const o = fit(m, { width: 3.4 }); o.position.set(6.2, 0, 15.6); o.rotation.y = -Math.PI / 2; scene.add(o);
-    blob(6.2, 0.004, 15.6, 2.6, 4.6, 0.55); obstacles.push({ x: 6.4, z: 14.6, r: 1.1 }, { x: 6.4, z: 16.6, r: 1.1 }, { x: 6.4, z: 15.6, r: 1.1 });
+    const o = fit(m, { width: 3.4 }); o.position.set(6.2, 0, 14.6); o.rotation.y = -Math.PI / 2; scene.add(o);
+    blob(6.2, 0.004, 14.6, 2.6, 4.6, 0.55); obstacles.push({ x: 6.4, z: 13.6, r: 1.1 }, { x: 6.4, z: 15.6, r: 1.1 }, { x: 6.4, z: 14.6, r: 1.1 });
   }));
   jobs.push(loadModel('robot').then((m) => {
     const o = fit(m, { height: 1.3 }); o.position.set(3.4, 0, 16.6); o.rotation.y = -0.35; scene.add(o); world.robot = o;
@@ -941,7 +955,7 @@ async function init() {
   }));
   jobs.push(loadModel('plante').then((m) => {
     const base = fit(m, { height: 2.1 });
-    [[-7.0, 20.9, 1.7], [-7.0, 12.2, 3.1], [7.0, 12.2, 0.6]].forEach(([x, z, r], i) => {
+    [[-4.6, 21.1, 1.7], [-7.0, 12.2, 3.1], [7.0, 12.2, 0.6]].forEach(([x, z, r], i) => {
       const o = i === 0 ? base : base.clone();
       o.position.set(x, 0, z); o.rotation.y = r; scene.add(o);
       blob(x, 0.004, z, 1.3, 1.3, 0.6); obstacles.push({ x, z, r: 0.45 });
@@ -953,6 +967,7 @@ async function init() {
 
   jobs.push(initGame(world));
   jobs.push(initDecor(world));
+  initWings(world);
 
   await Promise.all(jobs);
   await new Promise((r) => { if (!manager.isLoading) r(); else manager.onLoad = r; setTimeout(r, 4000); });

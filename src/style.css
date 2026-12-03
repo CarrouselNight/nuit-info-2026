@@ -39,9 +39,9 @@ select { background: #1a1c20; border: 1px solid var(--line); border-radius: 999p
 #panel-list { position: fixed; top: 64px; right: 16px; z-index: 6; width: min(320px, calc(100vw - 32px)); max-height: calc(100vh - 150px); overflow: auto;
   background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
 #panel-list h2 { font-family: Georgia, serif; font-weight: 400; font-size: 16px; margin: 2px 6px 10px; }
-#exhibit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-#exhibit-list button { width: 100%; text-align: left; border-radius: 10px; border-color: transparent; background: transparent; display: flex; gap: 12px; align-items: baseline; padding: 9px 10px; }
-#exhibit-list button:hover, #exhibit-list button[aria-current="true"] { background: rgba(255,255,255,.1); }
+#exhibit-list, #room-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+#exhibit-list button, #room-list button { width: 100%; text-align: left; border-radius: 10px; border-color: transparent; background: transparent; display: flex; gap: 12px; align-items: baseline; padding: 9px 10px; }
+#room-list button:hover, #exhibit-list button:hover, #exhibit-list button[aria-current="true"] { background: rgba(255,255,255,.1); }
 #exhibit-list .y { color: var(--brass); font-variant-numeric: tabular-nums; font-size: 13px; }
 
 #info { position: fixed; left: 18px; bottom: 74px; z-index: 6; width: min(400px, calc(100vw - 36px));
@@ -100,3 +100,5 @@ body.playing #hint, body.playing #panel-list, body.playing #info, body.playing .
 #bubble strong { display: block; color: #6fe6ff; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; margin-bottom: 4px; }
 body.playing #bubble { display: none; }
 #btn-night[aria-pressed="true"] { background: #1c2a4a; border-color: #6f8fd8; }
+#room-list small { color: var(--muted); }
+#panel-list h2 + ol + h2 { margin-top: 16px; }

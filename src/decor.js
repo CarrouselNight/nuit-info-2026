@@ -16,7 +16,7 @@ export async function initDecor(w) {
   };
 
   const [ile, tours, dirigeable, navette, vaisseau, banc, arbre, globe, borne, station] = await Promise.all([
-    load('ile', { height: 30 }), load('tours', { height: 150 }), load('dirigeable', { width: 46 }), load('navette', { width: 4.2 }),
+    load('ile', { height: 30 }), load('tours', { height: 150 }), load('dirigeable', { width: 46 }), load('navette', { width: 6.5 }),
     load('vaisseau', { width: 7.5 }), load('banc-futur', { width: 2.7 }), load('arbre', { height: 4.4 }), load('globe', { height: 2.3 }),
     load('borne', { height: 1.35 }), load('station', { width: 150 }),
   ]);
@@ -27,7 +27,7 @@ export async function initDecor(w) {
   const bobbing = [];
   if (ile) {
     noShadow(ile);
-    [[-46, -6, 4, 1, 0.4], [58, 6, -30, 1.5, 2.2], [-70, 14, -62, 2.1, 4.0], [38, -12, 46, 0.8, 5.2], [-34, 10, 60, 1.2, 1.1], [95, 22, 30, 2.6, 3.3]].forEach(([x, y, z, s, r], i) => {
+    [[-82, -6, 0, 1.2, 0.4], [86, 6, -52, 1.6, 2.2], [-72, 14, -84, 2.1, 4.0], [30, -14, 66, 0.9, 5.2], [-30, 10, 74, 1.2, 1.1], [112, 22, 40, 2.6, 3.3]].forEach(([x, y, z, s, r], i) => {
       const o = i ? ile.clone() : ile;
       o.position.set(x, y, z); o.scale.setScalar(s); o.rotation.y = r;
       outside.add(o); bobbing.push({ o, y, ph: i * 1.7, amp: 0.6 * s });
@@ -49,7 +49,7 @@ export async function initDecor(w) {
   }
   if (navette) {
     noShadow(navette);
-    [[34, 52, 7, 9, 0], [28, 40, 13, -7, 2.1], [44, 60, 4.5, 6, 4.2], [60, 80, 20, -5, 1.0]].forEach(([rx, rz, y, speed, ph], i) => {
+    [[66, 78, 17, 10, 0], [58, 66, 24, -8, 2.1], [84, 96, 13, 7, 4.2], [104, 122, 32, -6, 1.0]].forEach(([rx, rz, y, speed, ph], i) => {
       const pivot = new THREE.Group(); pivot.add(i ? navette.clone() : navette); outside.add(pivot);
       flyers.push({ pivot, kind: 'loop', rx, rz, y, speed, a: ph });
     });
@@ -96,13 +96,13 @@ export async function initDecor(w) {
     });
   }
   if (arbre) {
-    [[6.9, 20.6, 0.3], [6.4, -20.4, 2.0], [-6.4, -20.4, 4.4]].forEach(([x, z, r], i) => {
+    [[4.8, 21.0, 0.3], [6.5, -21.0, 2.0], [-6.5, -21.0, 4.4]].forEach(([x, z, r], i) => {
       const o = i ? arbre.clone() : arbre;
       o.position.set(x, 0, z); o.rotation.y = r; scene.add(o);
       blob(x, 0.004, z, 1.6, 1.6, 0.55); obstacles.push({ x, z, r: 0.6 });
     });
   }
-  const GX = -5.4, GZ = 18.6;
+  const GX = -6.0, GZ = 14.9;
   let globeSpin = 0;
   if (globe) {
     globe.position.set(GX, 0, GZ); scene.add(globe);
@@ -220,6 +220,7 @@ export async function initDecor(w) {
 
   // ───────────── Bulle du robot et du globe ─────────────
   let bubbleTimer;
+  w.say = say;
   function say(who, text) {
     $('bubble-who').textContent = who; $('bubble-text').textContent = text; $('bubble').hidden = false;
     clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => { $('bubble').hidden = true; }, 7000);

@@ -49,3 +49,17 @@ Un casse-briques en 3D, en vue à la première personne, joué dans la galerie :
 - Quand toutes les œuvres ont volé en éclats, la partie est gagnée. « Réparer le musée » remet tout en place.
 
 Le code du jeu est dans `src/game.js`.
+
+## Les quatre salles thématiques
+
+Quatre pavillons sous dôme sont reliés à la galerie par des passerelles extérieures. Chaque porte s'ouvre avec son bouton lumineux
+(ou depuis le panneau « Œuvres », rubrique « Salles thématiques », pour le clavier). Les modèles d'une salle ne sont chargés qu'à l'ouverture de sa porte.
+
+| Salle | Thème | Inventions réelles (2006-2026) | Souvenirs du futur |
+|---|---|---|---|
+| Jardin du Vivant | Nature | Réserve mondiale de semences (2008), ferme verticale (2012), steak cultivé (2013), bactérie mangeuse de plastique (2016) | Arbre-Lampadaire (2034), Récif Renaissant (2038) |
+| Laboratoire du Vivant | Sciences et santé | Cellules iPS (2006), CRISPR-Cas9 (2012), cœur artificiel total (2013), vaccin à ARN messager (2020) | Pansement Vivant (2030), Imprimante d'organes (2039) |
+| Observatoire | Espace | Lanceur réutilisable (2015), image d'un trou noir (2019), hélicoptère martien (2021), télescope au miroir d'or (2021) | Serre Martienne (2040), Ascenseur Lunaire (2044) |
+| Atelier Numérique | Numérique et IA | Smartphone tactile (2007), imprimante 3D de bureau (2009), casque de réalité virtuelle (2016), IA générative (2022) | Tuteur de Poche (2031), Hologramme de Salon (2036) |
+
+Le contenu des salles est décrit dans `src/wings-data.js`, leur construction dans `src/wings.js`.
