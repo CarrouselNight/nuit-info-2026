@@ -3,7 +3,7 @@
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = resolve('dist');
@@ -39,7 +39,8 @@ createServer(async (req, res) => {
     return json(res, 405, { error: 'méthode non autorisée' });
   }
   // fichiers statiques, sans jamais sortir de dist/
-  const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\])+/, '');
+  let rel = normalize(decodeURIComponent(url.pathname));
+  while (rel.startsWith('/') || rel.startsWith(sep)) rel = rel.slice(1);
   let file = join(ROOT, rel || 'index.html');
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
   if (!extname(file)) file = join(file, 'index.html');
