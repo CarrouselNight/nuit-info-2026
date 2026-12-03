@@ -277,7 +277,6 @@ export function initWings(w) {
   };
 
   async function loadWing(wg) {
-    wg.loaded = true;
     const ringGeo = new THREE.CylinderGeometry(0.8, 0.8, 0.03, 40), plinthGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.9, 40);
     const jobs = wg.exhibits.map(async (ex, k) => {
       const model = await load(ex.model, { height: ex.h });
@@ -295,26 +294,39 @@ export function initWings(w) {
       const [vx, vz] = wg.at(ang, 4.3);
       w.actions[key] = () => {
         w.travel(new THREE.Vector3(vx, EYE, vz), new THREE.Vector3(x, 0.9 + ex.h * 0.5, z));
-        w.showInfo({ year: ex.year, name: ex.name, tagline: `${ex.tagline} · ${ex.real ? 'invention réelle' : 'souvenir du futur'}`, text: ex.text }, false);
+        w.setTour?.(w.stops.length + wg.base + k); // l'œuvre prend sa place dans la visite guidée
+        w.showInfo({ year: ex.year, name: ex.name, tagline: `${wg.name} · ${ex.tagline} · ${ex.real ? 'invention réelle' : 'souvenir du futur'}`, text: ex.text }, false);
       };
     });
     jobs.push(DECOR[wg.id](wg));
     await Promise.all(jobs);
+    wg.loaded = true;
   }
 
-  async function openWing(wg, thenGo) {
-    if (state.zone) return; // pas pendant une partie de casse-musée
+  // Ouvre la porte d'une salle et attend que son contenu soit chargé (une seule fois).
+  async function openWing(wg, thenGo, quiet) {
+    if (state.zone) return false; // pas pendant une partie de casse-musée
     wg.doorTarget = 1; wg.open = true;
-    const go = () => { if (thenGo) { const [x, z] = wg.at(0, R - 2.6); w.travel(new THREE.Vector3(x, EYE, z), new THREE.Vector3(wg.cx, 2.5, wg.cz)); } };
-    if (wg.loaded) { w.say?.(wg.name, wg.intro); go(); return; }
-    w.say?.(wg.name, 'Ouverture de la porte… la salle se prépare.');
-    await loadWing(wg);
-    w.say?.(wg.name, wg.intro);
-    go();
+    if (!wg.loading && !quiet) w.say?.(wg.name, 'Ouverture de la porte… la salle se prépare.');
+    await (wg.loading ??= loadWing(wg));
+    if (!quiet) w.say?.(wg.name, wg.intro);
+    if (thenGo) { const [x, z] = wg.at(0, R - 2.6); w.travel(new THREE.Vector3(x, EYE, z), new THREE.Vector3(wg.cx, 2.5, wg.cz)); }
+    return true;
   }
 
   const wings = WINGS.map(buildWing);
   w.wings = wings;
+  // visite guidée : toutes les œuvres des salles, à la suite de celles de la galerie
+  let base = 0; for (const wg of wings) { wg.base = base; base += wg.exhibits.length; }
+  w.wingTour = wings.flatMap((wg) => wg.exhibits.map((_, k) => ({ wg, k })));
+  w.showWingExhibit = async (n) => {
+    const { wg, k } = w.wingTour[n];
+    if (!wg.loading) w.say?.(wg.name, wg.intro);
+    if (await openWing(wg, false, true)) w.actions[`ex-${wg.id}-${k}`]?.();
+  };
+  // casse-musée : les portes des salles se ferment le temps de la partie, puis retrouvent leur état
+  w.closeWings = () => { for (const wg of wings) { wg.wasOpen = wg.open; wg.open = false; wg.doorTarget = 0; } };
+  w.restoreWings = () => { for (const wg of wings) if (wg.wasOpen) { wg.open = true; wg.doorTarget = 1; } };
   w.wingInside = (x, z) => {
     for (const wg of wings) {
       if (!wg.open || wg.doorK < 0.6) continue;

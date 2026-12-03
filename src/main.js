@@ -830,11 +830,19 @@ function updateMovement(dt) {
 // ───────────────────────── Interface ─────────────────────────
 const $ = (id) => document.getElementById(id);
 const info = $('info'), listPanel = $('panel-list'), list = $('exhibit-list');
-let current = -1;
+let current = -1, tourIndex = -1;
+const tourTotal = () => stops.length + (world.wingTour?.length || 0);
+// étape n de la visite guidée : d'abord la galerie, ensuite les salles thématiques (leur porte s'ouvre toute seule)
+function focusTour(n) {
+  if (state.zone) return;
+  const total = tourTotal(); n = ((n % total) + total) % total;
+  if (n < stops.length) focusStop(n); else world.showWingExhibit(n - stops.length);
+}
+world.setTour = (n) => { tourIndex = n; current = -1; [...list.querySelectorAll('button')].forEach((b) => b.setAttribute('aria-current', 'false')); };
 function focusStop(i) {
   if (state.zone) return; // pas de visite pendant une partie
   i = (i + stops.length) % stops.length;
-  current = i;
+  current = i; tourIndex = i;
   const s = stops[i];
   travel(s.view, s.target, () => world.activate?.(s));
   showInfo(s.ex, true);
@@ -846,7 +854,7 @@ function showInfo(d, canRun) {
   $('info-tagline').textContent = d.tagline;
   $('info-text').textContent = d.text;
   $('info-run').hidden = !canRun;
-  document.querySelector('.info-nav').hidden = !canRun;
+  $('info-count').textContent = tourIndex >= 0 ? `Visite guidée · ${tourIndex + 1} / ${tourTotal()}` : '';
   info.hidden = false;
 }
 function closeInfo() { info.hidden = true; }
@@ -866,9 +874,9 @@ function buildUI() {
   });
   $('info-close').addEventListener('click', closeInfo);
   $('info-run').addEventListener('click', () => { if (current >= 0) world.activate?.(stops[current]); });
-  $('next').addEventListener('click', () => focusStop(current + 1));
-  $('prev').addEventListener('click', () => focusStop(current - 1));
-  $('tour').addEventListener('click', () => focusStop(current < 0 ? 0 : current + 1));
+  $('next').addEventListener('click', () => focusTour(tourIndex + 1));
+  $('prev').addEventListener('click', () => focusTour(tourIndex - 1));
+  $('tour').addEventListener('click', () => focusTour(tourIndex < 0 ? 0 : tourIndex + 1));
   $('quality').addEventListener('change', (e) => { autoQuality = e.target.value === 'auto'; settle = 0; acc = 0; frames = 0; setQuality(autoQuality ? guessQuality() : e.target.value); });
 }
 
@@ -1057,7 +1065,7 @@ async function init() {
     $('loader').classList.add('done');
     setTimeout(() => $('loader').remove(), 1200);
   }
-  window.__museum = { scene, camera, renderer, state, stops, focusStop, setQuality };
+  window.__museum = { scene, camera, renderer, state, stops, focusStop, focusTour, setQuality, world };
   renderer.setAnimationLoop(frame);
 }
 
