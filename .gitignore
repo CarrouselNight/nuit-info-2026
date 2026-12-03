@@ -1,0 +1,8 @@
+node_modules
+dist
+raw
+refs
+*.json.bak
+ph_*.json
+sheet.jpg
+shots
