@@ -26,6 +26,7 @@
       <span>2006 — 2046</span>
     </div>
     <div class="actions">
+      <button id="btn-night" aria-pressed="false">Nuit</button>
       <button id="btn-list" aria-expanded="false" aria-controls="panel-list">Œuvres</button>
       <label class="quality">Qualité
         <select id="quality">
@@ -49,11 +50,14 @@
     <h2 id="info-title"></h2>
     <p id="info-tagline"></p>
     <p id="info-text"></p>
+    <button id="info-run">▶ Mettre en marche</button>
     <div class="info-nav">
       <button id="prev">← Précédente</button>
       <button id="next">Suivante →</button>
     </div>
   </aside>
+
+  <div id="bubble" role="status" aria-live="polite" hidden><strong id="bubble-who"></strong><span id="bubble-text"></span></div>
 
   <footer id="hint">
     <span><kbd>Glisser</kbd> regarder</span>

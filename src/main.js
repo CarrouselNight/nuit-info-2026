@@ -9,6 +9,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { EXHIBITS, MUSEUM } from './exhibits.js';
 import { initGame } from './game.js';
+import { initDecor } from './decor.js';
 
 const world = {}; // tout ce que le mini-jeu a besoin de connaître du musée
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -28,14 +29,14 @@ const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 0.85;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false; // scène statique : ombres calculées une seule fois
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fb8d8);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 300);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
 camera.rotation.order = 'YXZ';
 
 // ───────────────────────── Chargement ─────────────────────────
@@ -64,20 +65,22 @@ function pbr(name, opts = {}) {
 
 // ───────────────────────── Matériaux ─────────────────────────
 const M = {
-  floor: pbr('herringbone_parquet', { roughness: 0.8, color: 0xb9b4aa, envMapIntensity: 0.9, normalScale: new THREE.Vector2(0.45, 0.45) }),
-  plaster: pbr('white_plaster_02', { color: 0xf3efe7, roughness: 0.95 }),
-  paint: pbr('white_plaster_02', { color: 0x222c38, roughness: 0.9 }),
-  marble: pbr('marble_01', { roughness: 0.32, color: 0xffffff }),
-  concrete: pbr('concrete_floor_02', { roughness: 0.9, color: 0xcfcfcf }),
-  ceiling: new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 1 }),
+  floor: pbr('concrete_floor_02', { roughness: 0.3, color: 0x2b323c, envMapIntensity: 1.5, normalScale: new THREE.Vector2(0.15, 0.15) }),
+  frame: new THREE.MeshStandardMaterial({ color: 0xc9cfd8, roughness: 0.36, metalness: 0.05 }),
+  panel: new THREE.MeshStandardMaterial({ color: 0x0f141b, roughness: 0.38, metalness: 0.3 }),
+  marble: new THREE.MeshStandardMaterial({ color: 0xc4cad3, roughness: 0.22, metalness: 0.02 }),
+  pane: new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide }),
   metal: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.45, metalness: 0.85 }),
   brass: new THREE.MeshStandardMaterial({ color: 0xc9a35a, roughness: 0.28, metalness: 1 }),
   glass: new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, roughness: 0.03, metalness: 0, envMapIntensity: 2.2, depthWrite: false, side: THREE.DoubleSide }),
   velvet: new THREE.MeshStandardMaterial({ color: 0x6d0f18, roughness: 0.95 }),
   led: new THREE.MeshBasicMaterial({ color: 0xfff0d6 }),
+  cyan: new THREE.MeshBasicMaterial({ color: 0x35dcff }),
 };
-M.paint.map = null; // peinture unie : on garde seulement le relief de l'enduit
+M.paint = M.panel;
+M.floor.map = null; M.floor.aoMap = null; // sol uni et satiné : on ne garde que le grain et les reflets
 M.led.color.multiplyScalar(4); // assez lumineux pour déclencher le halo
+M.cyan.color.multiplyScalar(2.2);
 
 // UV en mètres : les textures gardent la même échelle partout
 function worldUV(geo, tile, ox = 0, oy = 0) {
@@ -139,75 +142,125 @@ function wallText(wm, hm, draw, x, y, z, rotY) {
 }
 
 // ───────────────────────── Architecture ─────────────────────────
+// Une galerie de verre suspendue dans le ciel : ossature blanche, vitrages, grandes arches extérieures.
+const panes = new THREE.Group(); // tous les vitrages (masqués en mode éco)
+scene.add(panes);
+function glass(w, h, x, y, z, axis) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.pane);
+  if (axis === 'x') m.rotation.y = Math.PI / 2;
+  if (axis === 'y') m.rotation.x = Math.PI / 2;
+  m.position.set(x, y, z); m.userData.noAO = true; m.renderOrder = 2;
+  panes.add(m);
+  return m;
+}
+const thin = { cast: false, receive: false };
+
 function buildArchitecture() {
-  // Sol
+  // Sol clair + terrasse qui déborde à l'extérieur
   const fg = new THREE.PlaneGeometry(BAY * 2 + 0.8, ZMAX - ZMIN + 0.8);
   fg.rotateX(-Math.PI / 2);
-  worldUV(fg, 2.6);
+  worldUV(fg, 4);
   const floor = new THREE.Mesh(fg, M.floor);
   floor.receiveShadow = true; floor.name = 'floor';
   scene.add(floor);
+  box(25.5, 0.7, 48.5, M.frame, 0, -0.36, 0, { cast: false });
+  box(26.5, 0.12, 49.5, M.cyan, 0, -0.78, 0, thin); // liseré lumineux sous la terrasse
 
   for (const s of [-1, 1]) {
-    // Mur extérieur
-    box(0.4, H + 0.6, 44.8, M.plaster, s * (BAY + 0.2), (H + 0.6) / 2, 0);
-    // Murs pleins (entrée et fond) + piliers entre alcôves
-    box(2.5, H, 13.25, M.plaster, s * 9.25, H / 2, 15.375);
-    box(2.5, H, 9.25, M.plaster, s * 9.25, H / 2, -17.375);
-    box(2.5, H, 2.5, M.plaster, s * 9.25, H / 2, 2);
-    box(2.5, H, 2.5, M.plaster, s * 9.25, H / 2, -6);
-    // Linteau au-dessus des alcôves
-    box(2.5, H - BAY_H, 21.5, M.plaster, s * 9.25, (H + BAY_H) / 2, -2);
-    // Plafond latéral
-    box(7.9, 0.6, 44.8, M.ceiling, s * 6.95, H + 0.3, 0);
-    // Fonds d'alcôve peints + bandeau LED + plafond d'alcôve
-    for (const c of BAYS) {
-      box(0.04, BAY_H, 5.5, M.paint, s * (BAY - 0.02), BAY_H / 2, c, { cast: false });
-      box(0.05, 0.04, 5.3, M.led, s * (BAY - 0.12), BAY_H - 0.06, c, { cast: false, receive: false });
+    // Pylônes blancs entre les alcôves, avec un filet de lumière
+    for (const z of [10, 2, -6, -14]) {
+      box(2.5, H, 2.5, M.frame, s * 9.25, H / 2, z);
+      box(0.04, H - 1.4, 0.1, M.cyan, s * 7.985, H / 2, z, thin);
     }
-    // Rail d'éclairage
+    // Vitrages du hall d'entrée et du fond
+    glass(10.75, H, s * HALL, H / 2, 16.625, 'x');
+    glass(6.75, H, s * HALL, H / 2, -18.625, 'x');
+    for (const z of [13.9, 16.6, 19.3, 22, -17.5, -19.75, -22]) box(0.14, H, 0.14, M.frame, s * HALL, H / 2, z);
+    // Alcôves : fond sombre, toit blanc, bandeau LED, vitrage haut
+    for (const c of BAYS) {
+      box(0.08, BAY_H, 5.5, M.panel, s * (BAY - 0.04), BAY_H / 2, c);
+      box(2.5, 0.16, 5.5, M.frame, s * 9.25, BAY_H + 0.08, c);
+      box(0.05, 0.04, 5.3, M.led, s * (BAY - 0.14), BAY_H - 0.06, c, thin);
+      box(0.05, 0.02, 5.3, M.cyan, s * (BAY - 0.1), 0.012, c, thin);
+      glass(5.5, H - BAY_H, s * HALL, (H + BAY_H) / 2, c, 'x');
+    }
+    // Sablière haute, rail d'éclairage, lignes lumineuses au sol
+    box(0.3, 0.3, 44.4, M.frame, s * HALL, H + 0.15, 0);
     box(0.07, 0.07, 40, M.metal, s * 5.2, H - 0.06, 0, { cast: false });
+    box(0.06, 0.014, 43.6, M.cyan, s * 7.72, 0.007, 0, thin);
   }
-  // Murs d'extrémité
-  // mur d'entrée en deux vantaux : il s'ouvre sur la faille quand le casse-musée démarre
-  world.doors = [-1, 1].map((s) => box(10.9, H + 0.6, 0.4, M.plaster, s * 5.45, (H + 0.6) / 2, ZMAX + 0.2));
-  box(21.8, H + 0.6, 0.4, M.plaster, 0, (H + 0.6) / 2, ZMIN - 0.2);
-  box(11, 7.6, 0.05, M.paint, 0, 3.8, ZMIN + 0.03, { cast: false });
-  // Plafond aux extrémités de la verrière
-  box(6, 0.6, 4.4, M.ceiling, 0, H + 0.3, 20.2);
-  box(6, 0.6, 4.4, M.ceiling, 0, H + 0.3, -20.2);
 
-  // Verrière : meneaux + vitrage
-  for (let z = -18; z <= 18; z += 2) box(6, 0.34, 0.09, M.metal, 0, H + 0.38, z, { receive: false });
-  box(0.09, 0.34, 36, M.metal, 0, H + 0.38, 0, { receive: false });
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(6, 36), new THREE.MeshPhysicalMaterial({ color: 0xdfefff, transparent: true, opacity: 0.08, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }));
-  glass.rotation.x = Math.PI / 2; glass.position.y = H + 0.58;
-  glass.userData.noAO = true;
-  scene.add(glass);
+  // Toit de verre porté par des poutres blanches
+  glass(16, 44, 0, H + 0.02, 0, 'y');
+  for (let z = -22; z <= 22; z += 4) box(16.6, 0.45, 0.22, M.frame, 0, H + 0.24, z, { receive: false });
+  box(0.22, 0.45, 44.4, M.frame, 0, H + 0.24, 0, { receive: false });
 
-  // Textes muraux du hall
+  // Fond de la galerie : vitrage + grand panneau sombre derrière la machine
+  glass(16, H, 0, H / 2, ZMIN, 'z');
+  for (const x of [-8, -5.6, 5.6, 8]) box(0.2, H, 0.2, M.frame, x, H / 2, ZMIN);
+  box(11, 7.6, 0.08, M.panel, 0, 3.8, ZMIN + 0.05);
+
+  // Entrée : deux vantaux vitrés qui s'ouvrent sur la faille quand le casse-musée démarre
+  world.doors = [-1, 1].map((s) => {
+    const g = new THREE.Group();
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(8, H), M.pane);
+    p.position.y = H / 2; p.userData.noAO = true; p.renderOrder = 2; g.add(p);
+    for (const [w, h, x, y] of [[8, 0.18, 0, 0.09], [8, 0.18, 0, H - 0.09], [0.18, H, -3.91, H / 2], [0.18, H, 3.91, H / 2], [0.1, H, 0, H / 2]]) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.14), M.frame);
+      f.position.set(x, y, 0); f.castShadow = true; g.add(f);
+    }
+    g.position.set(s * 4, 0, ZMAX); g.userData.noAO = false;
+    scene.add(g);
+    return g;
+  });
+
+  // Grandes arches extérieures qui enjambent la galerie
+  for (const z of [-20, -12, -4, 4, 12, 20]) {
+    const pts = [];
+    for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push(new THREE.Vector3(-14.5 + 29 * t, 16 * 4 * t * (1 - t) - 1.6, z)); }
+    const arch = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 56, 0.32, 10), M.frame);
+    arch.castShadow = true;
+    scene.add(arch);
+  }
+  box(0.4, 0.4, 44, M.frame, 0, 14.4, 0, { receive: false });
+
+  // Frise des années incrustée dans le sol : 2006 → 2046
+  for (let year = 2006; year <= 2046; year += 5) {
+    const t = canvasTexture(256, 96, (ctx, w, h) => {
+      ctx.fillStyle = '#35dcff'; ctx.fillRect(0, h - 10, w, 6);
+      ctx.fillStyle = '#e8eef5'; ctx.font = `700 64px ${SANS}`; ctx.textAlign = 'center';
+      ctx.fillText(String(year), w / 2, 62);
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.56), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(2.7, 0.006, 14 - (year - 2006) * 0.8); m.userData.noAO = true;
+    scene.add(m);
+  }
+
+  // Panneaux suspendus du hall
+  box(0.08, 3.7, 10.7, M.panel, HALL - 0.12, 5.0, 15.6);
   wallText(10, 3, (ctx, w, h) => {
-    ctx.fillStyle = '#23262b';
+    ctx.fillStyle = '#f4efe6';
     ctx.textBaseline = 'alphabetic';
     ctx.font = `400 ${h * 0.2}px ${SERIF}`;
     ctx.fillText('Musée des Réussites', 0, h * 0.3);
     ctx.fillText("de l'Humanité", 0, h * 0.55);
-    ctx.fillStyle = '#a07a2e';
+    ctx.fillStyle = '#d2ab60';
     ctx.font = `600 ${h * 0.09}px ${SANS}`;
     ctx.fillText('2 0 0 6   —   2 0 4 6', 4, h * 0.76);
-  }, HALL - 0.02, 5.0, 15.6, -Math.PI / 2);
+  }, HALL - 0.17, 5.0, 15.6, -Math.PI / 2);
 
+  box(0.08, 4.3, 8.2, M.panel, -HALL + 0.12, 3.6, 15.6);
   wallText(7.5, 3.6, (ctx, w, h) => {
-    ctx.fillStyle = '#a07a2e';
+    ctx.fillStyle = '#d2ab60';
     ctx.font = `600 ${h * 0.055}px ${SANS}`;
     ctx.fillText('S O U V E N I R S   D U   F U T U R', 0, h * 0.1);
-    ctx.fillStyle = '#23262b';
+    ctx.fillStyle = '#f4efe6';
     ctx.font = `400 ${h * 0.085}px ${SERIF}`;
     let y = wrapText(ctx, "Nous revenons de 2046. Là-bas, malgré des épreuves parfois terribles, l'Humanité a trouvé le moyen de vivre et de grandir avec intelligence.", 0, h * 0.26, w * 0.98, h * 0.115);
-    ctx.fillStyle = '#4b4f57';
+    ctx.fillStyle = '#b9c0cc';
     ctx.font = `400 ${h * 0.062}px ${SANS}`;
-    wrapText(ctx, "Nos souvenirs s'effacent déjà. Cette galerie conserve ce que nous avons pu rapporter : des inventions, des découvertes et quelques hasards heureux.", 0, y + h * 0.05, w * 0.95, h * 0.09);
-  }, -HALL + 0.02, 3.6, 15.6, Math.PI / 2);
+    wrapText(ctx, "Nos souvenirs s'effacent déjà. Cette galerie suspendue conserve ce que nous avons pu rapporter : des inventions, des découvertes et quelques hasards heureux.", 0, y + h * 0.05, w * 0.95, h * 0.09);
+  }, -HALL + 0.17, 3.6, 15.6, Math.PI / 2);
 
   wallText(9, 2.4, (ctx, w, h) => {
     ctx.fillStyle = 'rgba(244,239,230,0.94)';
@@ -217,7 +270,32 @@ function buildArchitecture() {
     ctx.fillStyle = '#c9a35a';
     ctx.font = `600 ${h * 0.085}px ${SANS}`;
     ctx.fillText("T O U T   R E S T E   À   I N V E N T E R", w / 2, h * 0.88);
-  }, 0, 6.1, ZMIN + 0.07, 0);
+  }, 0, 6.1, ZMIN + 0.1, 0);
+}
+
+// Mer de nuages sous le musée
+function addClouds() {
+  const t = canvasTexture(512, 512, (ctx, w, h) => {
+    for (let i = 0; i < 90; i++) {
+      const x = Math.random() * w, y = Math.random() * h, r = 30 + Math.random() * 90;
+      for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { // raccord sans couture
+        const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g; ctx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+      }
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(7, 7);
+  const mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, color: 0xffffff });
+  const layers = [-70, -95].map((y, i) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), i ? mat : mat.clone());
+    m.rotation.x = -Math.PI / 2; m.position.y = y; m.userData.noAO = true; m.renderOrder = -1;
+    scene.add(m);
+    return m;
+  });
+  layers[0].material.map = t.clone(); layers[0].material.map.repeat.set(5, 5); layers[0].material.opacity = 0.75;
+  world.clouds = layers;
+  if (!reducedMotion) animated.push((dt) => { layers[0].material.map.offset.x += dt * 0.0012; layers[1].material.map.offset.y += dt * 0.0008; });
 }
 
 // ───────────────────────── Mobilier fait en code ─────────────────────────
@@ -295,7 +373,7 @@ function blob(x, y, z, w, d, opacity = 0.5) {
 }
 
 // ───────────────────────── Lumière ─────────────────────────
-const sun = new THREE.DirectionalLight(0xfff6ea, 6);
+const sun = new THREE.DirectionalLight(0xfff3e2, 4.6);
 sun.position.set(9, 30, 6);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 26, bottom: -26, near: 1, far: 70 });
@@ -411,12 +489,15 @@ async function placeExhibit(ex) {
   // Socle
   let top = p.h, foot;
   if (p.round) {
-    const cyl = new THREE.Mesh(worldUV(new THREE.CylinderGeometry(p.r, p.r, p.h, 64), 1.6), M.marble);
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r, p.h, 64), M.marble);
     cyl.position.set(x, p.h / 2, z); cyl.castShadow = cyl.receiveShadow = true; scene.add(cyl);
     foot = p.r;
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(p.r + 0.03, p.r + 0.03, 0.03, 64), M.cyan);
+    ring.position.set(x, 0.015, z); scene.add(ring);
     blob(x, 0.004, z, p.r * 3, p.r * 3, 0.55);
   } else {
     box(p.w, p.h, p.d, M.marble, x, p.h / 2, z, { tile: 1.6 });
+    box(p.w + 0.06, 0.03, p.d + 0.06, M.cyan, x, 0.015, z, thin);
     foot = Math.max(p.w, p.d) * 0.62;
     blob(x, 0.004, z, p.w * 1.7, p.d * 1.7, 0.55);
   }
@@ -670,6 +751,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (drag && !drag.moved && performance.now() - drag.t < 500) {
     const p = pick(e);
     if (world.onClick?.(p)) { /* le jeu a pris le clic */ }
+    else if (p?.action) world.actions[p.action]?.();
     else if (p?.index !== undefined) focusStop(p.index);
     else if (p?.floor) {
       let { x, z } = p.floor;
@@ -720,7 +802,7 @@ function focusStop(i) {
   i = (i + stops.length) % stops.length;
   current = i;
   const s = stops[i];
-  travel(s.view, s.target);
+  travel(s.view, s.target, () => world.activate?.(s));
   $('info-year').textContent = s.ex.year;
   $('info-title').textContent = s.ex.name;
   $('info-tagline').textContent = s.ex.tagline;
@@ -744,6 +826,7 @@ function buildUI() {
     $('btn-list').setAttribute('aria-expanded', String(!listPanel.hidden));
   });
   $('info-close').addEventListener('click', closeInfo);
+  $('info-run').addEventListener('click', () => { if (current >= 0) world.activate?.(stops[current]); });
   $('next').addEventListener('click', () => focusStop(current + 1));
   $('prev').addEventListener('click', () => focusStop(current - 1));
   $('tour').addEventListener('click', () => focusStop(current < 0 ? 0 : current + 1));
@@ -781,12 +864,14 @@ function setQuality(q) {
   for (const s of spots) s.visible = q === 'high' || (q === 'medium' && s.userData.tier === 'key');
   pools.visible = q !== 'high';
   for (const f of fills) f.visible = lite;
-  if (scene.environment) hemi.intensity = lite ? 1.5 : 1.0;
+  if (scene.environment) hemi.intensity = lite ? 1.0 : 0.7;
   scene.environmentIntensity = q === 'eco' ? 0 : 0.6;
-  if (q === 'eco') hemi.intensity = 2.0;
+  if (q === 'eco') hemi.intensity = 1.4;
   const sm = q === 'high' ? 4096 : q === 'medium' ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   renderer.shadowMap.needsUpdate = true;
+  panes.visible = q !== 'eco';
+  world.applyNight?.();
   $('quality').value = autoQuality ? 'auto' : (q === 'eco' ? 'low' : q);
   resize();
 }
@@ -821,7 +906,7 @@ function captureEnvironment() {
   const env = pmrem.fromCubemap(cubeRT.texture).texture;
   scene.environment = env;
   scene.environmentIntensity = quality === 'eco' ? 0 : 0.6;
-  hemi.intensity = quality === 'eco' ? 2.0 : quality === 'low' ? 1.5 : 1.0;
+  hemi.intensity = quality === 'eco' ? 1.4 : quality === 'low' ? 1.0 : 0.7;
   shafts.visible = quality === 'high' || quality === 'medium';
   cubeRT.dispose(); pmrem.dispose();
 }
@@ -829,22 +914,18 @@ function captureEnvironment() {
 // ───────────────────────── Démarrage ─────────────────────────
 Object.assign(world, {
   THREE, scene, camera, renderer, canvas, state, stops, proxies, obstacles, animated, M, box, blob, fit, loadModel,
-  canvasTexture, softSprite, travel, closeInfo, reducedMotion, H, HALL, BAY, BAYS, BAY_H, ZMIN, ZMAX, EYE, SERIF, SANS,
+  canvasTexture, softSprite, travel, closeInfo, wallText, wrapText, spot, sun, hemi, fills, captureEnvironment, actions: {}, reducedMotion, H, HALL, BAY, BAYS, BAY_H, ZMIN, ZMAX, EYE, SERIF, SANS,
 });
 
 async function init() {
   buildComposer();
   buildArchitecture();
-  addShafts();
   addDust();
-
-  const wood = woodMaterial();
-  bench(0, 9.2, wood);
-  bench(0, -10.2, wood);
+  addClouds();
 
   new RGBELoader(manager).load('./textures/sky_1k.hdr', (t) => {
     t.mapping = THREE.EquirectangularReflectionMapping;
-    scene.background = t; scene.backgroundIntensity = 1.1;
+    scene.background = t; scene.backgroundIntensity = 1.1; world.skyTex = t;
   });
 
   const jobs = EXHIBITS.map((ex) => placeExhibit(ex));
@@ -854,13 +935,13 @@ async function init() {
     blob(6.2, 0.004, 15.6, 2.6, 4.6, 0.55); obstacles.push({ x: 6.4, z: 14.6, r: 1.1 }, { x: 6.4, z: 16.6, r: 1.1 }, { x: 6.4, z: 15.6, r: 1.1 });
   }));
   jobs.push(loadModel('robot').then((m) => {
-    const o = fit(m, { height: 1.3 }); o.position.set(3.4, 0, 16.6); o.rotation.y = -0.35; scene.add(o);
+    const o = fit(m, { height: 1.3 }); o.position.set(3.4, 0, 16.6); o.rotation.y = -0.35; scene.add(o); world.robot = o;
     blob(3.4, 0.004, 16.6, 0.95, 0.95, 0.6); obstacles.push({ x: 3.4, z: 16.6, r: 0.45 });
     spot(new THREE.Vector3(5.2, H - 0.2, 19), new THREE.Vector3(3.4, 0.8, 16.6), 120, 0.3);
   }));
   jobs.push(loadModel('plante').then((m) => {
     const base = fit(m, { height: 2.1 });
-    [[7.0, 20.9, 0], [-7.0, 20.9, 1.7], [-7.0, 10.0, 3.1], [6.6, -20.6, 4.2], [-6.6, -20.6, 0.9]].forEach(([x, z, r], i) => {
+    [[-7.0, 20.9, 1.7], [-7.0, 12.2, 3.1], [7.0, 12.2, 0.6]].forEach(([x, z, r], i) => {
       const o = i === 0 ? base : base.clone();
       o.position.set(x, 0, z); o.rotation.y = r; scene.add(o);
       blob(x, 0.004, z, 1.3, 1.3, 0.6); obstacles.push({ x, z, r: 0.45 });
@@ -871,6 +952,7 @@ async function init() {
   spot(new THREE.Vector3(-5.2, H - 0.2, 13), new THREE.Vector3(-8, 3.6, 15.6), 220, 0.7, 'wash');
 
   jobs.push(initGame(world));
+  jobs.push(initDecor(world));
 
   await Promise.all(jobs);
   await new Promise((r) => { if (!manager.isLoading) r(); else manager.onLoad = r; setTimeout(r, 4000); });
