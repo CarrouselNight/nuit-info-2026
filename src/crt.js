@@ -1,4 +1,4 @@
-// Filtre « vieil écran » commun à tout le site : actif par défaut, mémorisé, désactivable.
+// Filtre « vieil écran » : visible seulement aux commandes du vaisseau. Actif par défaut, mémorisé, désactivable.
 import './crt.css';
 
 const KEY = 'mrh-ecran';

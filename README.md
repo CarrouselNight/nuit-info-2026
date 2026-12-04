@@ -227,7 +227,7 @@ Sans modèle, le site fonctionne et le copilote affiche « Mode sans IA ».
 
 ## Les « plus » du musée
 
-- **Effet vieil écran** : tout le site est recouvert d'un filtre léger de vieux téléviseur (lignes de balayage, coins assombris, bande qui descend). Il reste lisible, ne s'anime pas si le système demande des animations réduites, et se coupe dans les réglages de Disquette (case « Effet vieil écran », mémorisée).
+- **Effet vieil écran** : aux commandes du vaisseau seulement, l'image passe sous un filtre léger de vieux téléviseur (lignes de balayage, coins assombris, bande qui descend), comme l'écran d'un cockpit. Le reste du site est net. Il ne s'anime pas si le système demande des animations réduites et se coupe dans les réglages de Disquette (case « Effet vieil écran », mémorisée).
 
 - **Souvenirs qui s'effacent** : une œuvre pas encore vue est un hologramme qui grésille. S'en approcher la sauve (compteur « Souvenirs sauvés : n / 32 », mémorisé dans le navigateur). Bouton « Tout oublier » dans le panneau « Œuvres ».
 - **Retour en 2026** : sur la fiche de la machine à remonter le temps, « Rentrer en 2026 par la machine » ramène à l'accueil, où le catalogue marque les souvenirs sauvés.

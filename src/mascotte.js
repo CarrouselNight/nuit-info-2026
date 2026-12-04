@@ -72,7 +72,7 @@ export function initMascotte({ page }) {
       <p class="mq-small" id="mq-level-text"></p>
       <label class="mq-check"><input type="checkbox" id="mq-clippy"> Mode Clippy <small>(volontairement insistant, pour comparer)</small></label>
       <label class="mq-check"><input type="checkbox" id="mq-son"> Petit son à chaque bulle</label>
-      <label class="mq-check"><input type="checkbox" id="mq-crt"> Effet vieil écran <small>(sur tout le site)</small></label>
+      <label class="mq-check"><input type="checkbox" id="mq-crt"> Effet vieil écran <small>(aux commandes du vaisseau)</small></label>
       <div class="mq-actions">
         <button id="mq-help">Aide sur cette page</button>
         <button id="mq-min">Réduire <kbd>Alt</kbd>+<kbd>M</kbd></button>
