@@ -169,6 +169,10 @@ Tous sont accessibles depuis le panneau « Œuvres », rubrique « Autres lieux 
   Toucher une colonne trace un fil lumineux, fait apparaître en hologramme l'œuvre qui y a répondu, et propose d'aller la voir dans le musée.
 - **Le vol en navette** : la borne « Embarquement », sous le vaisseau suspendu, lance un survol commenté de 1 min 45 : sortie par la verrière,
   passage sous les passerelles, îles flottantes, station orbitale, retour. Échap ou « Terminer le vol » pour l'écourter.
+  Le pilote automatique reste le mode par défaut ; **P** (ou le bouton « Piloter ») donne les commandes : Z/S ou ↑/↓ pour monter et descendre,
+  Q/D ou ←/→ pour virer, Maj pour le turbo (croix directionnelle à l'écran sur mobile). **P** de nouveau rend la main au pilote automatique,
+  qui rejoint le parcours au point le plus proche. Dans les deux modes, Espace, un clic ou le bouton « Roquette » tire des roquettes
+  sur les anneaux holographiques semés le long du parcours et sur les navettes et le dirigeable qui tournent autour du musée.
 - **La maquette vivante** : dans le hall, une table porte le musée en miniature. Un point blanc suit le visiteur, les œuvres sauvées passent du cyan à l'or,
   et un clic sur une salle y emmène. Quand le site est servi par `npm start`, les autres visiteurs y apparaissent en lueurs violettes.
 

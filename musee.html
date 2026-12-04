@@ -79,6 +79,22 @@
 
   <div id="fade" aria-hidden="true"><p id="fade-text"></p></div>
   <button id="skip-flight" hidden>Terminer le vol</button>
+  <section id="flight-hud" hidden aria-label="Commandes du vol">
+    <div id="fh-aim" aria-hidden="true"></div>
+    <p id="fh-keys"></p>
+    <div id="fh-pad" role="group" aria-label="Commandes de pilotage">
+      <button data-k="up" aria-label="Monter">▲</button>
+      <button data-k="left" aria-label="Virer à gauche">◀</button>
+      <button data-k="boost" aria-label="Turbo">»</button>
+      <button data-k="right" aria-label="Virer à droite">▶</button>
+      <button data-k="down" aria-label="Descendre">▼</button>
+    </div>
+    <div class="fh-side">
+      <span id="fh-score" aria-live="polite" hidden></span>
+      <button id="fh-mode" aria-pressed="false">Piloter <kbd>P</kbd></button>
+      <button id="fh-fire" data-k="fire">Roquette</button>
+    </div>
+  </section>
 
   <footer id="hint">
     <span><kbd>Glisser</kbd> regarder</span>

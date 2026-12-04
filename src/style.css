@@ -140,6 +140,39 @@ body.playing #mem-count { display: none; }
 #skip-flight { position: fixed; right: 18px; bottom: 70px; z-index: 8; background: var(--brass); color: #1b1407; font-weight: 600; border-color: transparent; }
 #skip-flight[hidden] { display: none; }
 body.flying #hint, body.flying #info, body.flying #panel-list { display: none; }
+/* commandes du vol : pilote auto ou manuel, roquettes */
+#flight-hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; } /* sous la bulle de Néo (6) */
+#flight-hud[hidden] { display: none; }
+#flight-hud button { pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.fh-side { position: absolute; right: 18px; bottom: 124px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+#fh-mode { background: rgba(53,220,255,.16); border-color: rgba(53,220,255,.55); font-weight: 600; }
+#fh-mode[aria-pressed="true"] { background: #35dcff; color: #06222b; border-color: transparent; }
+#fh-mode[aria-pressed="true"] kbd { color: #06222b; border-color: rgba(6,34,43,.3); }
+#fh-mode kbd { margin-left: 6px; }
+#fh-score { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-variant-numeric: tabular-nums; backdrop-filter: blur(10px); }
+#fh-score[hidden] { display: none; }
+#fh-aim { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2px solid rgba(255,150,100,.85); border-radius: 50%; will-change: transform; }
+#fh-aim[hidden] { display: none; }
+#fh-aim::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255,150,100,.95); }
+#fh-keys { position: absolute; left: 18px; bottom: 16px; margin: 0; padding: 8px 16px; font-size: 13px; line-height: 1.9; color: var(--muted);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; width: max-content; max-width: calc(100vw - 240px); backdrop-filter: blur(10px); }
+#fh-keys kbd + kbd { margin-left: 2px; }
+#fh-fire { padding: 12px 22px; background: #ff6a3d; color: #1b0a05; font-weight: 700; border-color: transparent; }
+#fh-fire:hover, #fh-fire.on { background: #ff8a63; }
+#fh-pad { position: absolute; left: 18px; bottom: 24px; display: none; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 60px); gap: 6px; }
+#fh-pad button { padding: 0; border-radius: 16px; font-size: 22px; background: rgba(18,20,24,.72); }
+#fh-pad button.on { background: rgba(53,220,255,.4); }
+#fh-pad [data-k="up"] { grid-area: 1 / 2; }
+#fh-pad [data-k="left"] { grid-area: 2 / 1; }
+#fh-pad [data-k="boost"] { grid-area: 2 / 2; font-size: 26px; }
+#fh-pad [data-k="right"] { grid-area: 2 / 3; }
+#fh-pad [data-k="down"] { grid-area: 3 / 2; }
+body.piloting #scene { cursor: crosshair !important; }
+@media (pointer: coarse) {
+  #fh-keys { display: none; }
+  body.piloting #fh-pad { display: grid; }
+  #fh-fire { padding: 20px 26px; font-size: 17px; }
+}
 #panel-list h2 { margin-top: 16px; }
 #panel-list h2:first-child { margin-top: 2px; }
 #info-run[hidden] { display: none; }
