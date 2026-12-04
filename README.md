@@ -243,9 +243,7 @@ Tous sont accessibles depuis le panneau « Œuvres », rubrique « Autres lieux 
   l'hoverboard (2015), la route solaire (2016), le presse-jus connecté (2016) et l'épingle à IA (2024). Chaque cartel dit pourquoi ça a raté et ce qu'on en a gardé.
 - **Le Mémorial des Épreuves** (ascenseur, niveau −2) : un miroir d'eau noire entouré de huit colonnes de lumière, une par épreuve traversée.
   Toucher une colonne trace un fil lumineux, fait apparaître en hologramme l'œuvre qui y a répondu, et propose d'aller la voir dans le musée.
-- **Le vol en navette** : la borne « Embarquement », sous le vaisseau suspendu, lance un survol commenté de 1 min 45 : sortie par la verrière,
-  passage sous les passerelles, îles flottantes, station orbitale, retour. Échap ou « Terminer le vol » pour l'écourter.
-  Le vol est une visite commentée en pilote automatique ; on peut tirer des roquettes (Espace ou clic). Pour prendre les commandes, un seul bouton pendant le vol : **« Défendre le musée »**, qui lance la mission.
+- **Défendre le musée** : la borne rouge « Mission », sous le vaisseau suspendu, et l'entrée « Défendre le musée » du panneau « Œuvres » lancent le combat en vaisseau (voir plus bas). Elles remplacent l'ancienne visite commentée en navette, qui n'a plus d'accès.
 - **La maquette vivante** : dans le hall, une table porte le musée en miniature. Un point blanc suit le visiteur, les œuvres sauvées passent du cyan à l'or,
   et un clic sur une salle y emmène. Quand le site est servi par `npm start`, les autres visiteurs y apparaissent en lueurs violettes.
 
@@ -253,7 +251,7 @@ Code : `src/depths.js` et `src/depths-data.js` (lieux souterrains), `src/flight.
 
 ## Le combat spatial : défendre le musée
 
-Presque un œuf de Pâques : rien ne l'annonce. Au fond de la galerie, à droite de la machine à remonter le temps, trois petits boutons rouges sont posés au bas du grand panneau sombre (« Hangar · ne pas toucher »). Il faut les allumer tous les trois. L'autre accès est le bouton « Défendre le musée » affiché pendant le vol en navette. Dans les deux cas on est téléporté directement en l'air, vaisseau lancé, dans un éclair. Code : `src/battle.js`.
+Accès : la borne rouge « Mission » sous le vaisseau suspendu, ou « Défendre le musée » dans le panneau « Œuvres ». Il existe aussi un accès caché : au fond de la galerie, à droite de la machine à remonter le temps, trois petits boutons rouges sont posés au bas du grand panneau sombre (« Hangar · ne pas toucher »). Il faut les allumer tous les trois. Dans tous les cas on est téléporté directement en l'air, vaisseau lancé, dans un éclair. Code : `src/battle.js`.
 
 - **Piloter** : à la souris, le nez du vaisseau suit directement le geste ; au clavier (flèches ou Z Q S D), le manche répond tout de suite et revient au centre dès qu'on lâche. Le vaisseau ralentit dans les virages pour tourner serré, **Maj** donne le turbo. **Tirer** : clic ou Espace maintenu, avec une légère aide à la visée. Les flèches roses au bord de l'écran indiquent les ennemis.
 - **Première partie** : abattre dix chasseurs-graines, qui ripostent. Chaque chasseur abattu répare un peu la coque.

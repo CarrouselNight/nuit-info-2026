@@ -36,12 +36,12 @@ export function initFlight(w) {
   const BX = 2.0, BZ = 8.6;
   const add = (m, x, y, z) => { m.position.set(x, y, z); scene.add(m); return m; };
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 1.0, 14), M.metal), BX, 0.5, BZ);
-  const btn = add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.07, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x35dcff).multiplyScalar(2.2) })), BX, 1.04, BZ);
+  const btn = add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.07, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a2a).multiplyScalar(2.4) })), BX, 1.04, BZ);
   obstacles.push({ x: BX, z: BZ, r: 0.22 });
   wallText(1.5, 0.42, (ctx, cw, ch) => {
     ctx.fillStyle = 'rgba(10,14,20,0.9)'; ctx.beginPath(); ctx.roundRect(0, 0, cw, ch, 18); ctx.fill();
-    ctx.textAlign = 'center'; ctx.fillStyle = '#35dcff'; ctx.font = `600 ${ch * 0.26}px ${SANS}`; ctx.fillText('EMBARQUEMENT', cw / 2, ch * 0.4);
-    ctx.fillStyle = '#f4efe6'; ctx.font = `400 ${ch * 0.3}px ${SERIF}`; ctx.fillText('Vol autour du musée', cw / 2, ch * 0.8);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ff6a5a'; ctx.font = `600 ${ch * 0.26}px ${SANS}`; ctx.fillText('MISSION', cw / 2, ch * 0.4);
+    ctx.fillStyle = '#f4efe6'; ctx.font = `400 ${ch * 0.3}px ${SERIF}`; ctx.fillText('Défendre le musée', cw / 2, ch * 0.8);
   }, BX, 1.5, BZ, 0);
   const proxy = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 0.9)); proxy.position.set(BX, 0.9, BZ); proxy.visible = false; proxy.userData.action = 'flight';
   proxies.push(proxy); scene.add(proxy);
@@ -434,12 +434,12 @@ export function initFlight(w) {
     if (done) end();
     return true;
   }
-  w.actions.flight = start;
+  w.actions.flight = () => w.startBattle?.(false); // la borne sous le vaisseau lance la mission, plus la visite en vaisseau
   w.startFlight = start;
   $('skip-flight').addEventListener('click', end);
   addEventListener('keydown', (e) => { if (f && e.key === 'Escape') end(); });
   const li = document.createElement('li'), b = document.createElement('button');
-  b.innerHTML = '<span class="y" style="color:#35dcff">▲</span><span>Vol en navette <small>· tour du musée commenté</small></span>';
-  b.addEventListener('click', start); li.append(b); $('place-list').append(li);
+  b.innerHTML = '<span class="y" style="color:#ff6a5a">✦</span><span>Défendre le musée <small>· combat en vaisseau et boss</small></span>';
+  b.addEventListener('click', () => w.startBattle?.(false)); li.append(b); $('place-list').append(li);
   animated.push((dt, t) => { btn.position.y = 1.04 + Math.sin(t * 3) * 0.008; });
 }
