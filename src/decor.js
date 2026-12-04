@@ -33,6 +33,7 @@ export async function initDecor(w) {
       outside.add(o); bobbing.push({ o, y, ph: i * 1.7, amp: 0.6 * s });
     });
   }
+  w.islands = bobbing; // le combat spatial écarte celles qui gêneraient autour du boss
   if (tours) {
     noShadow(tours);
     [[-190, -100, -120, 1, 0], [210, -110, -40, 1.25, 2], [-150, -105, 170, 0.9, 4], [120, -95, 230, 1.1, 1], [20, -115, -300, 1.5, 3], [-320, -110, 20, 1.4, 5], [330, -100, 160, 1.2, 2.6]].forEach(([x, y, z, s, r], i) => {

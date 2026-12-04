@@ -11,7 +11,7 @@ export function initBattle(w) {
   const UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
   const NOSE = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2);   // nez du vaisseau du joueur
   const ENEMY_NOSE = new THREE.Quaternion().setFromAxisAngle(UP, w.enemyNose ?? Math.PI / 2);
-  const BR = 56, BOSS_Y = -22;                                              // rayon et hauteur du bulbe de Gaïa
+  const BR = 70, BOSS_Y = -22;                                              // rayon et hauteur du bulbe de Gaïa
   const GOAL = 10, PHASE_HP = 34;
   let b = null;                                                              // partie en cours
 
@@ -85,63 +85,109 @@ export function initBattle(w) {
   function boom(p, big) { spark(p, big ? 90 : 46, 0xffb347, big ? 70 : 38, big ? 1.8 : 1.0); spark(p, big ? 50 : 20, 0xffffff, big ? 40 : 22, 0.6); spark(p, 24, 0xff4a2a, 18, 1.4, -6); sfx.boom(big); if (b) b.shake = Math.max(b.shake, big ? 1 : 0.35); }
 
   // ───────────── Gaïa, construite en code pour être entièrement animée ─────────────
+  // Redresse un modèle généré : son plus grand axe devient vertical, son extrémité la plus large va en bas.
+  function upright(model) {
+    const s = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()), g = new THREE.Group(); g.add(model);
+    if (s.x > s.y && s.x >= s.z) model.rotation.z = Math.PI / 2; else if (s.z > s.y && s.z > s.x) model.rotation.x = -Math.PI / 2;
+    g.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3()), h = bb.max.y - bb.min.y, p = new THREE.Vector3();
+    let lo = 0, hi = 0, nlo = 0, nhi = 0;
+    g.traverse((o) => { if (!o.isMesh) return; const pos = o.geometry.attributes.position; for (let i = 0; i < pos.count; i += 5) { p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); const k = (p.y - bb.min.y) / h, r = Math.hypot(p.x - c.x, p.z - c.z); if (k < 0.2) { lo += r; nlo++; } else if (k > 0.8) { hi += r; nhi++; } } });
+    if (nlo && nhi && hi / nhi > lo / nlo) { const flip = new THREE.Group(); g.rotation.x = Math.PI; flip.add(g); return flip; }
+    return g;
+  }
+
   let boss = null;
-  function buildBoss() {
+  // Gaïa : trois modèles détaillés (corps, pétale, tentacule) animés par le code.
+  async function buildBoss() {
     const g = new THREE.Group(); g.visible = false; scene.add(g);
-    const skin = new THREE.MeshStandardMaterial({ color: 0x21402a, roughness: 0.92 });
-    const geo = new THREE.IcosahedronGeometry(BR, 5), pos = geo.attributes.position, v = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); const n = Math.sin(v.x * 0.11) * Math.cos(v.y * 0.13 + v.z * 0.07) + Math.sin(v.z * 0.19 + v.x * 0.05) * 0.6; v.multiplyScalar(1 + n * 0.035); pos.setXYZ(i, v.x, v.y, v.z); }
-    geo.computeVertexNormals();
-    const bulb = new THREE.Mesh(geo, skin); g.add(bulb);
-    const veins = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(BR * 1.012, 2)), new THREE.LineBasicMaterial({ color: 0xff3fa4, transparent: true, opacity: 0.5 })); g.add(veins);
-    // épines
-    const thorns = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 9, 6), new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.8 }), 90);
-    for (let i = 0; i < 90; i++) { v.randomDirection(); if (v.z > 0.55 && Math.abs(v.y) < 0.5) v.z = -v.z; dummy.position.copy(v).multiplyScalar(BR + 3); dummy.quaternion.setFromUnitVectors(UP, v); dummy.scale.setScalar(0.6 + Math.random() * 1.1); dummy.updateMatrix(); thorns.setMatrixAt(i, dummy.matrix); }
-    g.add(thorns);
-    // pétales qui se referment sur le musée
-    const petalM = new THREE.MeshStandardMaterial({ color: 0x2f6a35, roughness: 0.8, side: THREE.DoubleSide }), petalIn = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3fa4).multiplyScalar(0.9) });
+    const q = w.quality?.() || 'medium', lite = q === 'low' || q === 'eco' ? '-lite' : ''; // modèles allégés sur les petites cartes graphiques
+    const [bodyM, petalM0, tentM0] = await Promise.all(['gaia-corps', 'gaia-petale', 'gaia-tentacule'].map((n) => loadModel(n + lite).catch(() => null)));
+    const uT = { value: 0 }, glowMats = [], v = new THREE.Vector3();
+    const noCast = (o) => o.traverse((c) => { if (c.isMesh) { c.castShadow = false; c.receiveShadow = false; } });
+    // les veines de la texture luisent : la couleur d'émission est multipliée par la texture elle-même
+    const glowing = (o, k = 1) => o.traverse((c) => { if (c.isMesh && c.material.map) { c.material = c.material.clone(); c.material.emissiveMap = c.material.map; c.material.emissive.set(0xff3fa4); c.material.emissiveIntensity = 0.2 * k; c.material.userData.k = k; glowMats.push(c.material); } });
+
+    // — le corps : il respire (léger gonflement le long des normales)
+    let eyeZ = BR - 4, eyeY = 4, bodyMap = null;
+    if (bodyM) {
+      const body = fit(bodyM, { width: BR * 2.3 }); noCast(body); glowing(body);
+      const bb = new THREE.Box3().setFromObject(body), size = bb.getSize(v);
+      body.position.y = -size.y / 2 + 14; eyeZ = bb.max.z - 14; eyeY = 14 + size.y * 0.06; // le bulbe est remonté : le musée doit tenir entièrement dedans
+      body.traverse((c) => {
+        if (!c.isMesh) return; bodyMap ??= c.material.map;
+        c.material.onBeforeCompile = (sh) => { sh.uniforms.uT = uT; sh.vertexShader = `uniform float uT;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normal * (sin(uT * 1.7 + position.y * 9.0) * 0.012 + sin(uT * 2.9 + position.x * 13.0) * 0.006);'); };
+      });
+      g.add(body);
+    }
+    // cœur sombre : garantit que le musée reste caché à l'intérieur, quel que soit le modèle
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(bodyM ? 60 : BR, 3), new THREE.MeshStandardMaterial({ color: 0x1a120d, roughness: 1 })); if (bodyM) { core.scale.y = 0.8; core.position.y = 22; } g.add(core);
+
+    // — six pétales carnassiers articulés
     const petals = [];
     for (let i = 0; i < 6; i++) {
       const a = i * Math.PI / 3, outer = new THREE.Group(), hinge = new THREE.Group();
-      outer.position.set(Math.cos(a) * 44, 22, Math.sin(a) * 44); outer.rotation.y = -a;
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), petalM); leaf.scale.set(3.2, 46, 24); leaf.position.y = 44; hinge.add(leaf);
-      const vein = new THREE.Mesh(new THREE.BoxGeometry(0.6, 80, 1.4), petalIn); vein.position.set(-3.3, 44, 0); hinge.add(vein);
+      outer.position.set(Math.cos(a) * 54, 44, Math.sin(a) * 54); outer.rotation.y = -a;
+      if (petalM0) {
+        const p = fit(upright(petalM0.clone()), { height: 112 }); noCast(p); glowing(p, 0.6);
+        const sz = new THREE.Box3().setFromObject(p).getSize(v);
+        p.rotation.y = (sz.z < sz.x ? Math.PI / 2 : 0) + (w.petalFlip ? Math.PI : 0); // la face rouge regarde l'intérieur
+        hinge.add(p);
+      } else { const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), new THREE.MeshStandardMaterial({ color: 0x2f6a35, roughness: 0.8 })); leaf.scale.set(3.2, 46, 24); leaf.position.y = 44; hinge.add(leaf); }
       outer.add(hinge); g.add(outer); petals.push(hinge);
     }
-    // l'œil : globe, iris, pupille, deux paupières
-    const eye = new THREE.Group(); eye.position.set(0, 4, BR - 4); g.add(eye);
+
+    // — huit tentacules souples : un seul maillage, courbé en continu par le shader
+    const tents = [];
+    for (let i = 0; i < 8 && tentM0; i++) {
+      const a = i * Math.PI / 4 + 0.39, root = new THREE.Group();
+      root.position.set(Math.cos(a) * BR * 0.78, -26, Math.sin(a) * BR * 0.78); root.rotation.set(0, -a, -1.25);
+      const tm = fit(tentM0.clone(), { height: 125 }); noCast(tm);
+      const u = { uT, uPh: { value: i * 1.37 }, uAmp: { value: 0.08 }, uSp: { value: 1 }, uY0: { value: 0 }, uH: { value: 1 } };
+      tm.traverse((c) => {
+        if (!c.isMesh) return;
+        c.geometry.computeBoundingBox(); u.uY0.value = c.geometry.boundingBox.min.y; u.uH.value = c.geometry.boundingBox.max.y - c.geometry.boundingBox.min.y;
+        const m = c.material.clone(); if (m.map) { m.emissiveMap = m.map; m.emissive.set(0xff3fa4); m.emissiveIntensity = 0.2; m.userData.k = 1.2; glowMats.push(m); }
+        m.onBeforeCompile = (sh) => {
+          Object.assign(sh.uniforms, u);
+          sh.vertexShader = `uniform float uT; uniform float uPh; uniform float uAmp; uniform float uSp; uniform float uY0; uniform float uH;\n${sh.vertexShader}`.replace('#include <begin_vertex>',
+            '#include <begin_vertex>\n float th = clamp((position.y - uY0) / uH, 0.0, 1.0); float tk = th * th * uH * uAmp;\n transformed.x += (sin(uT * uSp + uPh + th * 5.0) + 0.5 * sin(uT * uSp * 1.9 + uPh * 2.0 + th * 9.0)) * tk;\n transformed.z += cos(uT * uSp * 0.8 + uPh * 1.7 + th * 4.0) * tk * 0.8;');
+        };
+        m.customProgramCacheKey = () => 'gaia-tentacule';
+        c.material = m; c.frustumCulled = false;
+      });
+      root.add(tm); g.add(root); tents.push({ u });
+    }
+
+    // — l'œil : globe veiné, iris détaillé, pupille qui se dilate, cornée brillante, deux paupières d'écorce
+    const eye = new THREE.Group(); eye.position.set(0, eyeY, eyeZ); g.add(eye);
     const ball = new THREE.Group(); eye.add(ball);
-    const sclera = new THREE.Mesh(new THREE.SphereGeometry(15, 32, 22), new THREE.MeshStandardMaterial({ roughness: 0.25, map: canvasTexture(512, 256, (ctx, cw, ch) => {
-      ctx.fillStyle = '#f2ead8'; ctx.fillRect(0, 0, cw, ch); ctx.strokeStyle = 'rgba(190,40,60,0.55)';
-      for (let i = 0; i < 70; i++) { ctx.lineWidth = 0.6 + Math.random() * 1.6; let x = Math.random() * cw, y = Math.random() * ch; ctx.beginPath(); ctx.moveTo(x, y); for (let k = 0; k < 5; k++) { x += R(50); y += R(40); ctx.lineTo(x, y); } ctx.stroke(); }
-    }) })); ball.add(sclera);
-    const irisM = new THREE.MeshBasicMaterial({ transparent: true, map: canvasTexture(256, 256, (ctx, s) => {
-      const gr = ctx.createRadialGradient(s / 2, s / 2, s * 0.08, s / 2, s / 2, s / 2); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, '#cfcfcf'); gr.addColorStop(0.9, '#5a5a5a'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = gr; ctx.fillRect(0, 0, s, s); ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-      for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2; ctx.lineWidth = 1 + Math.random() * 2; ctx.beginPath(); ctx.moveTo(s / 2 + Math.cos(a) * s * 0.12, s / 2 + Math.sin(a) * s * 0.12); ctx.lineTo(s / 2 + Math.cos(a) * s * 0.46, s / 2 + Math.sin(a) * s * 0.46); ctx.stroke(); }
-    }) });
-    const iris = new THREE.Mesh(new THREE.CircleGeometry(8.4, 48), irisM); iris.position.z = 14.3; ball.add(iris);
-    const pupil = new THREE.Mesh(new THREE.CircleGeometry(3.6, 36), new THREE.MeshBasicMaterial({ color: 0x000000 })); pupil.position.z = 14.5; ball.add(pupil);
-    const glint = new THREE.Mesh(new THREE.CircleGeometry(1.1, 16), new THREE.MeshBasicMaterial({ color: 0xffffff })); glint.position.set(2.4, 2.8, 14.7); ball.add(glint);
-    const lidM = new THREE.MeshStandardMaterial({ color: 0x1b3522, roughness: 0.9, side: THREE.DoubleSide });
-    const lidUp = new THREE.Mesh(new THREE.SphereGeometry(15.7, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), lidM), lidDown = new THREE.Mesh(new THREE.SphereGeometry(15.7, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), lidM);
+    ball.add(new THREE.Mesh(new THREE.SphereGeometry(15, 40, 28), new THREE.MeshStandardMaterial({ roughness: 0.18, map: canvasTexture(1024, 512, (ctx, cw, ch) => {
+      ctx.fillStyle = '#f0e6cf'; ctx.fillRect(0, 0, cw, ch);
+      for (let i = 0; i < 160; i++) { ctx.strokeStyle = `rgba(${150 + Math.random() * 60},${30 + Math.random() * 30},${50 + Math.random() * 30},${0.25 + Math.random() * 0.4})`; ctx.lineWidth = 0.5 + Math.random() * 2.2; let x = Math.random() * cw, y = Math.random() * ch; ctx.beginPath(); ctx.moveTo(x, y); for (let k = 0; k < 7; k++) { x += R(60); y += R(44); ctx.lineTo(x, y); } ctx.stroke(); }
+    }) })));
+    const irisTex = w.texLoader.load('./textures/iris.webp'); irisTex.colorSpace = THREE.SRGBColorSpace; irisTex.center.set(0.5, 0.5); irisTex.repeat.set(0.82, 0.82);
+    const irisM = new THREE.MeshBasicMaterial({ map: irisTex });
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(15.25, 40, 20, 0, Math.PI * 2, 0, 0.62), irisM); iris.rotation.x = Math.PI / 2; ball.add(iris);
+    // la calotte de l'iris reçoit la texture comme un disque vu de face
+    { const p = iris.geometry.attributes.position, uv = iris.geometry.attributes.uv, rr = Math.sin(0.62) * 15.25; for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / rr * 0.5, 0.5 + p.getZ(i) / rr * 0.5); uv.needsUpdate = true; }
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(3.3, 40), new THREE.MeshBasicMaterial({ color: 0x000000 })); pupil.position.z = 15.3; ball.add(pupil);
+    const cornea = new THREE.Mesh(new THREE.SphereGeometry(15.6, 40, 28), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, roughness: 0, metalness: 0.2, envMapIntensity: 2.5, depthWrite: false })); cornea.userData.noAO = true; ball.add(cornea);
+    const glint = new THREE.Mesh(new THREE.CircleGeometry(1.2, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })); glint.position.set(3.4, 4.2, 15.75); ball.add(glint);
+    const lidM = new THREE.MeshStandardMaterial({ color: bodyMap ? 0xffffff : 0x2a3a26, map: bodyMap, roughness: 0.95, side: THREE.DoubleSide });
+    const lidUp = new THREE.Mesh(new THREE.SphereGeometry(16.3, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), lidM), lidDown = new THREE.Mesh(new THREE.SphereGeometry(16.3, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), lidM);
     eye.add(lidUp, lidDown);
+
     // rayon de l'œil et onde de choc
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xff3fa4, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     beam.visible = false; beam.userData.noAO = true; scene.add(beam);
     const wave = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 8, 80), new THREE.MeshBasicMaterial({ color: 0xff8ad0, transparent: true, depthWrite: false })); wave.visible = false; wave.rotation.x = Math.PI / 2; scene.add(wave);
-    // tentacules : chaînes de segments
-    const tentM = new THREE.MeshStandardMaterial({ color: 0x2a5230, roughness: 0.85 }), tents = [];
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4 + 0.39, root = new THREE.Group();
-      root.position.set(Math.cos(a) * BR * 0.86, -18, Math.sin(a) * BR * 0.86); root.rotation.set(0, -a, -1.15);
-      let parent = root; const segs = [];
-      for (let k = 0; k < 9; k++) { const s = new THREE.Group(), r0 = 5.2 * (1 - k / 10), r1 = 5.2 * (1 - (k + 1) / 10); const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, 15, 10), tentM); m.position.y = 7.5; s.add(m); s.position.y = k ? 15 : 0; parent.add(s); parent = s; segs.push(s); }
-      g.add(root); tents.push({ segs, ph: i * 1.3 });
-    }
-    boss = { g, bulb, veins, petals, eye, ball, iris: irisM, pupil, lidUp, lidDown, beam, wave, tents, skin, open: 1, lid: 0, hp: PHASE_HP * 3, phase: 1, t: 0, attack: 2, beamT: 6, beamOn: 0, beamDir: new THREE.Vector3(0, 0, 1), spore: 4, minion: 3, shift: 0, calm: 0, y: -300, petal: -1.05, eyeW: new THREE.Vector3(), color: new THREE.Color(0xffc23a) };
+
+    boss = { g, uT, glowMats, petals, eye, eyeZ, ball, iris: irisM, pupil, lidUp, lidDown, beam, wave, tents, open: 1, lid: 0, hp: PHASE_HP * 3, phase: 1, t: 0, attack: 2, beamT: 6, beamOn: 0, beamDir: new THREE.Vector3(0, 0, 1), spore: 4, minion: 3, shift: 0, calm: 0, y: -300, petal: -1.05, flash: 0, recoil: 0, whip: 0,
+      eyeW: new THREE.Vector3(), color: new THREE.Color(0xff3fa4), tint: new THREE.Color(0xffffff) };
   }
-  const EYE_COLORS = [0xffc23a, 0xff8a2a, 0xff2a2a];
+  const EYE_TINTS = [0xffffff, 0xffb070, 0xff4a3a];
+  const EYE_COLORS = [0xff3fa4, 0xff8a2a, 0xff2a2a]; // couleur des veines et du rayon selon la phase
 
   // ───────────── Ennemis ─────────────
   let enemyModel = null;
@@ -204,7 +250,7 @@ export function initBattle(w) {
     try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); } catch { ac = null; }
     w.closeInfo(); state.tween = null;
     enemyModel ??= await loadModel('ennemi').then((m) => { const h = fit(m, { width: 11 }); h.children[0].quaternion.premultiply(ENEMY_NOSE); h.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); return h; }).catch(() => null);
-    if (!boss) buildBoss();
+    if (!boss) await buildBoss();
     b = { mode: 'takeoff', t: 0, hp: 100, kills: 0, shake: 0, paused: false, cool: 0, side: 1, spawn: 2, stick: { x: 0, y: 0 }, firing: false, mouseT: 0, roll: 0, hurtT: 0,
       p: { pos: ship.group.position.clone(), yaw: 0, pitch: 0.35, speed: 30 }, fwd: new THREE.Vector3(0, 0, -1), cam: camera.position.clone(),
       home: { p: ship.group.position.clone(), q: ship.group.quaternion.clone() }, said: 0, story: 0 };
@@ -227,6 +273,7 @@ export function initBattle(w) {
   function end() {
     if (!b) return;
     const ship = w.ship; cleanup(); music(null);
+    for (const i of w.islands || []) i.o.visible = true;
     ship.group.position.copy(b.home.p); ship.group.quaternion.copy(b.home.q); for (const c of ship.cables) c.visible = true;
     tint(0); scene.fog.density = sky0.fogD; scene.backgroundIntensity = sky0.bg; sky0 = null;
     bolts.visible = parts.visible = false; renderer.shadowMap.needsUpdate = true;
@@ -236,8 +283,9 @@ export function initBattle(w) {
   }
   function bossIntro() {
     b.mode = 'bossIntro'; b.t = 0; for (const e of [...enemies]) { boom(e.p, false); scene.remove(e.m); } enemies.length = 0;
-    Object.assign(boss, { hp: PHASE_HP * 3, phase: 1, t: 0, attack: 3, beamT: 7, beamOn: 0, spore: 5, minion: 4, shift: 0, calm: 0, y: -300, petal: -1.05, lid: 1 });
-    boss.g.visible = true; boss.g.position.set(0, -300, 0); boss.color.set(EYE_COLORS[0]);
+    Object.assign(boss, { hp: PHASE_HP * 3, phase: 1, t: 0, attack: 3, beamT: 7, beamOn: 0, spore: 5, minion: 4, shift: 0, calm: 0, y: -300, petal: -1.05, lid: 1, flash: 0, recoil: 0, whip: 0 });
+    for (const i of w.islands || []) i.o.visible = Math.hypot(i.o.position.x, i.o.position.z) > 140;
+    boss.g.visible = true; boss.g.position.set(0, -300, 0); boss.color.set(EYE_COLORS[0]); boss.tint.set(EYE_TINTS[0]);
     music(null); sfx.alarm(); msg('Quelque chose monte sous les nuages…', 3500, true);
     setTimeout(() => { if (b?.mode === 'bossIntro') { sfx.roar(); music('boss'); } }, 2600);
   }
@@ -289,7 +337,7 @@ export function initBattle(w) {
       b.fwd.set(-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch));
       p.pos.addScaledVector(b.fwd, p.speed * dt);
       if (inBoss) { // on ne traverse ni le bulbe ni le bouton de pétales : le vaisseau s'écarte tout seul avant de toucher
-        for (const [cy, rad] of [[BOSS_Y + boss.y, BR + 12], [boss.y + 52, 40]]) {
+        for (const [cy, rad] of [[BOSS_Y + boss.y + 10, BR + 10], [boss.y + 86, 46]]) {
           tmp.set(p.pos.x, p.pos.y - cy, p.pos.z); const d = tmp.length();
           if (d < rad + 34) { const side = Math.sign(Math.sin(p.yaw) * p.pos.z - Math.cos(p.yaw) * p.pos.x) || 1; p.yaw += side * dt * 1.5 * (1 - (d - rad) / 34); }
           if (d < rad) { p.pos.addScaledVector(tmp.normalize(), rad - d); if (control) hurt(8); }
@@ -300,10 +348,10 @@ export function initBattle(w) {
     }
     // — caméra
     if (b.mode === 'bossIntro') {
-      const a = t * 0.22 + 0.6; camGoal.set(Math.sin(a) * 250, 70 + t * 4, Math.cos(a) * 250); b.cam.lerp(camGoal, Math.min(1, dt * 1.5)); camera.position.copy(b.cam);
-      tmp.set(0, clamp(boss.y + 20, -60, 30), 0); camera.lookAt(tmp);
+      const a = t * 0.22 + 0.6; camGoal.set(Math.sin(a) * 185, 60 + t * 6, Math.cos(a) * 185); b.cam.lerp(camGoal, Math.min(1, dt * 1.5)); camera.position.copy(b.cam);
+      tmp.set(0, clamp(boss.y + 30, -60, 40), 0); camera.lookAt(tmp);
     } else if (b.mode === 'victory' && t > 8) {
-      const a = t * 0.07 + 2; camGoal.set(Math.sin(a) * 215, 60, Math.cos(a) * 215); b.cam.lerp(camGoal, Math.min(1, dt * 0.6)); camera.position.copy(b.cam);
+      const a = t * 0.07 + 2; camGoal.set(Math.sin(a) * 195, 95, Math.cos(a) * 195); b.cam.lerp(camGoal, Math.min(1, dt * 0.6)); camera.position.copy(b.cam);
       tmp.set(0, clamp(boss.y, -40, 10), 0); camera.lookAt(tmp);
     } else {
       camGoal.copy(p.pos).addScaledVector(b.fwd, -15).addScaledVector(UP, 4);
@@ -352,9 +400,9 @@ export function initBattle(w) {
         if (s.life > 0 && boss?.g.visible && (b.mode === 'boss' || b.mode === 'shift')) {
           if (s.p.distanceToSquared(boss.eyeW) < 17 * 17) {
             s.life = 0;
-            if (boss.open > 0.55 && b.mode === 'boss') { boss.hp -= s.dmg; boss.flash = 1; spark(s.p, 10, 0xffffff, 26, 0.5); sfx.ding(); }
+            if (boss.open > 0.55 && b.mode === 'boss') { boss.hp -= s.dmg; boss.flash = 1; boss.recoil = 1; spark(s.p, 10, 0xffffff, 26, 0.5); sfx.ding(); }
             else { spark(s.p, 6, 0x9bd08a, 14, 0.4); if (!b.hint && b.mode === 'boss') { b.hint = true; msg('Paupière fermée : attendez que l\'œil s\'ouvre', 2600); } }
-          } else { tmp.set(s.p.x, s.p.y - (BOSS_Y + boss.y), s.p.z); if (tmp.lengthSq() < (BR + 2) ** 2) { s.life = 0; spark(s.p, 5, 0x9bd08a, 12, 0.35); } }
+          } else { tmp.set(s.p.x, s.p.y - (BOSS_Y + boss.y + 10), s.p.z); if (tmp.lengthSq() < (BR - 2) ** 2) { s.life = 0; spark(s.p, 5, 0x9bd08a, 12, 0.35); } }
         }
       } else if (control && s.p.distanceToSquared(p.pos) < (s.homing ? 36 : 20)) { s.life = 0; spark(s.p, 12, 0xff3fa4, 20, 0.5); hurt(s.dmg); }
       if (s.life <= 0) dummy.scale.setScalar(0);
@@ -389,7 +437,7 @@ export function initBattle(w) {
       if (b.t > 3 && b.t < 9) { b.shake = Math.max(b.shake, 0.25); if (Math.random() < 0.3) { tmp.set(R(110), B.y + BOSS_Y + 40 + R(30), R(110)); spark(tmp, 6, 0xdfe8f2, 30, 1.6, -8, 20); } }
       if (b.t > 8.6 && !B.snapped) { B.snapped = true; noise(0.5, 0.35, 200); b.shake = 1; msg('GAÏA — elle a avalé le musée', 3600, true); }
       B.lid = b.t < 10 ? 1 : 1 - clamp((b.t - 10) / 1.2, 0, 1);
-      if (b.t > 12) { b.mode = 'boss'; b.t = 0; B.snapped = false; msg('Phase 1 — visez l\'œil quand il est ouvert', 3200, true); p.pos.set(0, 60, 240); p.yaw = 0; p.pitch = 0; b.cam.copy(p.pos).add(tmp.set(0, 4, 15)); }
+      if (b.t > 12) { b.mode = 'boss'; b.t = 0; B.snapped = false; msg('Phase 1 — visez l\'œil quand il est ouvert', 3200, true); p.pos.set(0, 40, 270); p.yaw = 0; p.pitch = 0; b.cam.copy(p.pos).add(tmp.set(0, 4, 15)); }
     } else if (b.mode === 'victory') {
       const k = clamp(b.t / 6, 0, 1); B.calm = k; tint(1 - clamp(b.t / 14, 0, 1), clamp((b.t - 6) / 12, 0, 1));
       B.lid = b.t < 30 ? 0.25 + 0.2 * Math.sin(b.t * 0.6) * (1 - k) : clamp((b.t - 30) / 3, 0.25, 1);
@@ -408,7 +456,8 @@ export function initBattle(w) {
     }
     B.g.position.y = B.y + BOSS_Y;
     let d = Math.atan2(p.pos.x, p.pos.z) - B.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); B.g.rotation.y += d * Math.min(1, dt * (b.mode === 'victory' ? 0.15 : 0.55));
-    for (const h of B.petals) h.rotation.z = B.petal;
+    const still = b.mode === 'victory' ? 0.4 : 1; // les pétales frémissent, et se crispent quand elle est touchée
+    B.petals.forEach((h, i) => { h.rotation.z = B.petal + (Math.sin(t * 1.3 + i * 1.1) * 0.035 + Math.sin(t * 7 + i) * 0.012 * (B.phase - 1)) * still - B.flash * 0.05; });
     // clignement
     if (b.mode === 'boss') { const cyc = B.phase === 3 ? 6.2 : 7.6, u = t % cyc, shut = B.phase === 3 ? 1.1 : 1.7; B.lid = u < cyc - shut - 0.6 ? Math.max(0, B.lid - dt * 4) : u < cyc - 0.3 ? Math.min(1, B.lid + dt * 4) : Math.max(0, B.lid - dt * 4); }
     B.open = 1 - B.lid; B.lidUp.rotation.x = -1.2 + B.lid * 1.6; B.lidDown.rotation.x = 1.2 - B.lid * 1.6;
@@ -416,12 +465,19 @@ export function initBattle(w) {
     B.eye.getWorldPosition(B.eyeW);
     B.ball.lookAt(p.pos); B.flash = Math.max(0, (B.flash || 0) - dt * 5);
     B.color.lerp(col.set(b.mode === 'victory' ? 0x6fd8c8 : EYE_COLORS[B.phase - 1]), Math.min(1, dt * 1.5));
-    B.iris.color.copy(B.color).multiplyScalar(1.4 + B.flash * 2.5);
-    B.pupil.scale.setScalar(b.mode === 'victory' ? 1.5 : B.beamOn > 0 ? 0.45 : 1 + Math.sin(t * 2.2) * 0.12);
-    B.veins.material.opacity = b.mode === 'victory' ? 0.25 * (1 - B.calm) + 0.08 : 0.35 + 0.3 * Math.sin(t * (1.5 + B.phase)); B.veins.material.color.copy(B.color);
-    const amp = b.mode === 'victory' ? 0.05 + 0.2 * (1 - B.calm) : 0.16 + B.phase * 0.07, sp = b.mode === 'victory' ? 0.5 : 0.9 + B.phase * 0.35;
-    for (const tn of B.tents) tn.segs.forEach((s, i) => { if (!i) return; s.rotation.z = Math.sin(t * sp + tn.ph + i * 0.55) * amp + (b.mode === 'victory' ? B.calm * 0.12 : 0); s.rotation.x = Math.cos(t * sp * 0.8 + tn.ph + i * 0.4) * amp * 0.7; });
-    B.g.scale.setScalar(1 + Math.sin(t * 1.6) * 0.006 * B.phase);
+    B.tint.lerp(col.set(b.mode === 'victory' ? 0x9ff5e6 : EYE_TINTS[B.phase - 1]), Math.min(1, dt * 1.5));
+    B.iris.color.copy(B.tint).multiplyScalar(1.1 + B.flash * 1.6);
+    B.pupil.scale.setScalar(b.mode === 'victory' ? 1.55 : B.beamOn > 0 ? 0.4 : 1 + Math.sin(t * 2.2) * 0.14 - B.flash * 0.4);
+    B.recoil = Math.max(0, B.recoil - dt * 4); B.eye.position.z = B.eyeZ - B.recoil * 2.5;
+    // les veines luisent : plus fort à chaque phase, éclair quand elle est touchée, presque éteintes à la fin
+    B.uT.value = t;
+    const glowK = b.mode === 'victory' ? 0.06 + 0.14 * (1 - B.calm) : 0.16 + 0.07 * B.phase + 0.07 * Math.sin(t * (1.4 + B.phase)) + B.flash * 0.9;
+    for (const m of B.glowMats) { m.emissiveIntensity = glowK * (m.userData.k || 1); m.emissive.copy(B.color); }
+    // tentacules : ondulation ample, qui s'emballe avec la colère et fouette au moment des salves
+    B.whip = Math.max(0, B.whip - dt * 1.6);
+    const amp = b.mode === 'victory' ? 0.03 + 0.07 * (1 - B.calm) : 0.07 + B.phase * 0.025 + B.whip * 0.09, sp = b.mode === 'victory' ? 0.45 : 0.8 + B.phase * 0.35 + B.whip;
+    for (const tn of B.tents) { tn.u.uAmp.value += (amp - tn.u.uAmp.value) * Math.min(1, dt * 3); tn.u.uSp.value += (sp - tn.u.uSp.value) * Math.min(1, dt * 2); }
+    B.g.scale.setScalar(1 + Math.sin(t * 1.6) * 0.005 * B.phase + B.flash * 0.004);
     if (b.mode !== 'boss' || !control) { B.beam.visible = false; return; }
 
     // changements de phase
@@ -437,7 +493,7 @@ export function initBattle(w) {
     // salves
     B.attack -= dt;
     if (B.attack <= 0 && B.open > 0.5 && B.beamOn <= 0) {
-      B.attack = [2.5, 2.0, 1.45][B.phase - 1]; const n = 2 + B.phase, dist = B.eyeW.distanceTo(p.pos);
+      B.attack = [2.5, 2.0, 1.45][B.phase - 1]; B.whip = 1; const n = 2 + B.phase, dist = B.eyeW.distanceTo(p.pos);
       for (let i = 0; i < n; i++) setTimeout(() => { if (!b || b.mode !== 'boss') return; tmp.copy(b.p.pos).addScaledVector(b.fwd, b.p.speed * dist / 175 * (0.7 + i * 0.12)).sub(B.eyeW).normalize(); tmp.x += R(0.03); tmp.y += R(0.03); fire(B.eyeW, tmp, 175, false, 0xffb347, 9); sfx.zap(); }, i * 170);
     }
     // rayon balayant (phases 2 et 3) : fin trait d'annonce, puis rayon plein

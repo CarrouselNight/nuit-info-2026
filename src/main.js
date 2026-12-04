@@ -1056,7 +1056,7 @@ async function init() {
   await new Promise((r) => { if (!manager.isLoading) r(); else manager.onLoad = r; setTimeout(r, 4000); });
 
   buildUI();
-  world.focusTour = focusTour; world.refreshQuality = () => setQuality(quality);
+  world.focusTour = focusTour; world.refreshQuality = () => setQuality(quality); world.quality = () => quality;
   initExtras(world);
   initDepths(world);
   initFlight(world);
