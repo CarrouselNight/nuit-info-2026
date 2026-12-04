@@ -45,10 +45,17 @@
           <li><strong id="stat-count">32</strong><span>inventions exposées</span></li>
           <li><strong>5</strong><span>salles à parcourir</span></li>
           <li><strong>40</strong><span>ans d'histoire</span></li>
-          <li><strong>2</strong><span>jeux cachés</span></li>
+          <li><strong>3</strong><span>jeux cachés</span></li>
         </ul>
       </div>
       <a class="scroll-cue" href="#recit" aria-label="Descendre vers le récit"><span></span></a>
+    </section>
+
+    <!-- ───── Retour de visite (affiché quand on revient par la machine) ───── -->
+    <section class="retour" id="retour" hidden aria-live="polite">
+      <p class="kicker">De retour en 2026</p>
+      <h2 id="retour-title"></h2>
+      <p id="retour-text"></p>
     </section>
 
     <!-- ───── Récit ───── -->
@@ -92,6 +99,7 @@
         </div>
       </div>
       <p class="count" id="count" aria-live="polite"></p>
+      <p class="saved" id="saved"></p>
       <div class="grid" id="grid"></div>
     </section>
 
@@ -111,7 +119,7 @@
     <section class="section" id="jeux">
       <header class="section-head">
         <p class="kicker">Pour jouer</p>
-        <h2>Deux jeux dans le musée</h2>
+        <h2>Trois jeux, dont un qui casse cette page</h2>
       </header>
       <div class="games">
         <article class="game reveal">
@@ -120,6 +128,14 @@
             <h3>Le Casse-musée</h3>
             <p>Un casse-briques en vue à la première personne, dans la galerie 3D. Les œuvres sont les briques, une faille s'ouvre derrière vous, et des pouvoirs tombent au sol.</p>
             <button class="btn btn-ghost" data-visit>Entrer dans le musée</button>
+          </div>
+        </article>
+        <article class="game reveal">
+          <div class="game-art game-art-smash" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+          <div>
+            <h3>Le Casse-site</h3>
+            <p>Le même casse-briques, mais sur cette page : les briques sont les images, les titres et les textes du catalogue. Démolissez le site, puis réparez-le d'un clic.</p>
+            <button class="btn btn-ghost" id="btn-smash">Casser cette page</button>
           </div>
         </article>
         <article class="game reveal">

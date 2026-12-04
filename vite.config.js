@@ -25,6 +25,8 @@ const saveThumbs = {
 export default defineConfig({
   base: './',
   plugins: [saveThumbs],
+  // en développement, /api et /mcp sont relayés vers le serveur du musée s'il tourne (npm start)
+  server: { proxy: { '/api': 'http://localhost:3000', '/mcp': 'http://localhost:3000' } },
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1500,

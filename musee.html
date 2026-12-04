@@ -26,8 +26,12 @@
       <a class="home" href="./index.html" aria-label="Retour à la page d'accueil">← Accueil</a>
       <strong>Musée des Réussites de l'Humanité</strong>
       <span>2006 — 2046</span>
+      <span id="mem-count" role="status" aria-live="polite"></span>
     </div>
     <div class="actions">
+      <button id="btn-pilot" aria-pressed="false">Pilotage IA</button>
+      <button id="btn-voice" aria-pressed="false">Voix : non</button>
+      <button id="btn-photo">Photo</button>
       <button id="btn-night" aria-pressed="false">Nuit</button>
       <button id="btn-list" aria-expanded="false" aria-controls="panel-list">Œuvres</button>
       <label class="quality">Qualité
@@ -46,6 +50,11 @@
     <ol id="exhibit-list"></ol>
     <h2>Salles thématiques</h2>
     <ol id="room-list"></ol>
+    <h2>Secrets</h2>
+    <div class="panel-extras">
+      <button id="btn-retro">Remonter en 2006</button>
+      <button id="btn-forget">Tout oublier</button>
+    </div>
   </nav>
 
   <aside id="info" hidden aria-live="polite" aria-labelledby="info-title">
@@ -56,6 +65,7 @@
     <p id="info-tagline"></p>
     <p id="info-text"></p>
     <button id="info-run">▶ Mettre en marche</button>
+    <button id="info-home" hidden>Rentrer en 2026 par la machine</button>
     <div class="info-nav">
       <button id="prev">← Précédente</button>
       <button id="next">Suivante →</button>

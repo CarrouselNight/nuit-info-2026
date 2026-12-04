@@ -103,3 +103,57 @@ Les 15 effets : bonus +60, malus −40, commandes inversées (8 s), points inver
 sinon ils sont gardés dans le navigateur, et la page l'indique.
 
 **Sons** : effets et musique sont synthétisés dans le navigateur (aucun fichier audio).
+
+## Défi « IA qu'à demander » : le serveur MCP du musée
+
+Le serveur du musée (`server.js`, sans dépendance) expose un serveur MCP sur `/mcp` (transport HTTP, JSON-RPC).
+Une IA peut y consulter le musée et **piloter une visite 3D ouverte dans le navigateur de l'utilisateur**.
+
+### Brancher un client MCP
+
+```bash
+npm install && npm run build && npm start        # site + MCP sur http://localhost:3000
+```
+
+- **Client HTTP** (par exemple Claude Code) : `claude mcp add --transport http musee http://localhost:3000/mcp`
+- **Client stdio** : une passerelle est fournie. Commande à déclarer dans le client : `node mcp-stdio.js`
+  (variables facultatives : `MUSEE_URL`, `MCP_TOKEN`). Le serveur du musée doit tourner.
+- **Avec jeton** : `MCP_TOKEN=un-secret npm start`, puis en-tête `Authorization: Bearer un-secret` côté client.
+
+### Les outils
+
+| Outil | Type | Rôle |
+|---|---|---|
+| `lister_oeuvres` | lecture | Liste des 32 œuvres, filtrable par salle et par époque |
+| `detail_oeuvre` | lecture | Fiche complète d'une œuvre |
+| `classement_dedale` | lecture | Classement du Dédale du Temps |
+| `montrer_oeuvre` | **agit** | Emmène la visite 3D devant une œuvre et ouvre sa fiche |
+| `ouvrir_salle` | **agit** | Ouvre la porte d'une salle et y emmène le visiteur |
+| `changer_ambiance` | **agit** | Jour, nuit, 2006 (rétro) ou 2046 |
+| `prendre_photo` | **agit** | Prend une carte postale de la vue en cours |
+| `dire_au_visiteur` | **agit** | Affiche un message dans une bulle du musée |
+| `lancer_casse_musee` | **agit, sensible** | Lance le casse-briques, après confirmation |
+
+### Démonstration
+
+1. Ouvrir `http://localhost:3000/musee.html` et cliquer sur **Pilotage IA** : un code de 4 caractères s'affiche.
+2. Dire à l'IA : « Mon code de musée est XXXX. Ouvre l'Observatoire et montre-moi le télescope, puis passe en mode nuit. »
+3. Le musée à l'écran bouge tout seul : la porte s'ouvre, la caméra s'y rend, la nuit tombe.
+
+### Sécurité
+
+- **Code de pilotage** : les outils qui agissent exigent le code affiché dans le musée de l'utilisateur ; sans lui, impossible de toucher à la visite de quelqu'un d'autre.
+- **Confirmation** : `lancer_casse_musee` ne fait rien sans `confirmer = true`, et sa description demande l'accord explicite de l'utilisateur.
+- **Entrées vérifiées** : identifiants d'œuvre, salles, ambiances et code sont contrôlés ; les messages sont limités à 240 caractères.
+- **Injection de prompt** : les pseudos du classement sont nettoyés à l'enregistrement, et l'outil rappelle que ce sont des données, pas des instructions.
+- **Origine** : une requête venant d'une page d'un autre site est refusée ; jeton `Bearer` facultatif ; 120 appels par minute et par adresse.
+
+## Les « plus » du musée
+
+- **Souvenirs qui s'effacent** : une œuvre pas encore vue est un hologramme qui grésille. S'en approcher la sauve (compteur « Souvenirs sauvés : n / 32 », mémorisé dans le navigateur). Bouton « Tout oublier » dans le panneau « Œuvres ».
+- **Retour en 2026** : sur la fiche de la machine à remonter le temps, « Rentrer en 2026 par la machine » ramène à l'accueil, où le catalogue marque les souvenirs sauvés.
+- **Voix** : le bouton « Voix » fait lire les fiches et les bulles par la synthèse vocale du navigateur.
+- **Retour en 2006** : taper `2006` au clavier, faire le code Konami (↑ ↑ ↓ ↓ ← → ← → B A) ou utiliser le bouton du panneau « Œuvres » : le musée passe en basse définition.
+- **Carte postale** : le bouton « Photo » télécharge la vue en cours dans un cadre « J'ai visité 2046 ».
+- **Classement gravé** : les meilleurs scores du Dédale s'affichent sur un panneau lumineux de l'Atelier Numérique.
+- **Le Casse-site** : sur la page d'accueil, « Casser cette page » transforme les éléments du catalogue en briques (souris ou flèches, Espace pour lancer, Échap pour réparer).

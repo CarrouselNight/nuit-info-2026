@@ -333,6 +333,7 @@ export async function initGame(w) {
     for (const b of [...g.balls]) removeBall(b);
     for (const p of g.pickups) scene.remove(p.grp);
     Object.assign(g, { active: true, over: false, lives: 3, score: 0, t0: performance.now(), pickups: [], spawnIn: 7, explosive: 0, bigBall: 0, bigRacket: 0, vy: 0, serveBall: null, doorTarget: 1, extraOnServe: false });
+    w.memory?.suspend(true); // les hologrammes redeviennent solides : ce sont les cibles
     resetExhibits();
     setHighlights(true);
     w.closeWings?.(); // les portes des salles se ferment : la balle reste dans la galerie
@@ -353,6 +354,7 @@ export async function initGame(w) {
     hud.hidden = true; msg.hidden = true; hand.visible = false; document.body.classList.remove('playing');
     state.zone = null; state.speed = 3.6;
     setHighlights(false);
+    w.memory?.suspend(false);
     w.restoreWings?.();
     document.exitPointerLock?.(); tip('');
   }

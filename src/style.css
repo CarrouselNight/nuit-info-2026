@@ -114,3 +114,19 @@ body.playing #bubble { display: none; }
 .g-goal { display: block; margin-top: 6px; font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; }
 #info-count { margin: 0 0 6px; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 #info-count:empty { display: none; }
+
+/* ───── Les « plus » : souvenirs, voix, photo, 2006 ───── */
+#mem-count { display: block; margin-top: 6px; font-size: 12.5px; letter-spacing: .04em; color: #9fe9ff; pointer-events: auto; }
+#mem-count.full { color: #9ff0b6; }
+#mem-count.pulse { animation: mem .7s ease-out; }
+@keyframes mem { 0% { transform: scale(1.25); color: #fff; } 100% { transform: none; } }
+.actions { flex-wrap: wrap; justify-content: flex-end; }
+#btn-pilot[aria-pressed="true"] { background: #2a1f52; border-color: #b388ff; letter-spacing: .08em; }
+#btn-voice[aria-pressed="true"] { background: #123a2a; border-color: #57e06a; }
+.panel-extras { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 6px 4px; }
+.panel-extras button { font-size: 13.5px; padding: 7px 14px; }
+#info-home { display: block; margin: 0 0 12px; background: var(--brass); color: #1b1407; font-weight: 600; border-color: transparent; }
+#info-home[hidden] { display: none; }
+body.retro #scene { image-rendering: pixelated; filter: contrast(1.14) saturate(1.3); }
+body.retro::after { content: ""; position: fixed; inset: 0; z-index: 4; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 2px, transparent 2px 4px); mix-blend-mode: multiply; }
+body.playing #mem-count { display: none; }

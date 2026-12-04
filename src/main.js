@@ -13,6 +13,7 @@ import { initGame } from './game.js';
 import { initDecor } from './decor.js';
 import { initWings } from './wings.js';
 import { startWarp } from './warp.js';
+import { initExtras } from './extras.js';
 
 const world = {}; // tout ce que le mini-jeu a besoin de connaître du musée
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -854,6 +855,7 @@ function showInfo(d, canRun) {
   $('info-tagline').textContent = d.tagline;
   $('info-text').textContent = d.text;
   $('info-run').hidden = !canRun;
+  world.onInfo?.(d);
   $('info-count').textContent = tourIndex >= 0 ? `Visite guidée · ${tourIndex + 1} / ${tourTotal()}` : '';
   info.hidden = false;
 }
@@ -922,7 +924,7 @@ function buildComposer() {
 function setQuality(q) {
   quality = q;
   const dpr = devicePixelRatio || 1;
-  renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 2) : q === 'medium' ? Math.min(dpr, 1.25) : q === 'low' ? Math.min(dpr, 0.8) : 0.6);
+  renderer.setPixelRatio(world.retro ? 0.2 : q === 'high' ? Math.min(dpr, 2) : q === 'medium' ? Math.min(dpr, 1.25) : q === 'low' ? Math.min(dpr, 0.8) : 0.6);
   const lite = q === 'low' || q === 'eco';
   useComposer = !lite;
   gtao.enabled = q === 'high';
@@ -1037,6 +1039,8 @@ async function init() {
   await new Promise((r) => { if (!manager.isLoading) r(); else manager.onLoad = r; setTimeout(r, 4000); });
 
   buildUI();
+  world.focusTour = focusTour; world.refreshQuality = () => setQuality(quality);
+  initExtras(world);
   if (params.get('q')) autoQuality = false;
   setQuality(startQ);
   updateMovement(0);
@@ -1077,6 +1081,7 @@ function frame() {
   for (const a of animated) a(dt, t);
   if (!reducedMotion) lens.uniforms.time.value = t % 10;
   if (useComposer) composer.render(dt); else renderer.render(scene, camera);
+  world.afterRender?.();
 
   if (autoQuality && document.visibilityState === 'visible') {
     settle += dt;

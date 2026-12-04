@@ -22,7 +22,7 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 for (const it of items) {
   const card = el('article', 'card reveal');
   card.style.setProperty('--accent', it.room.css);
-  card.dataset.room = it.room.id; card.dataset.kind = it.real ? 'real' : 'future';
+  card.dataset.room = it.room.id; card.dataset.kind = it.real ? 'real' : 'future'; card.dataset.model = it.model;
   const fig = el('div', 'card-art');
   const img = new Image(); img.src = `./thumbs/${it.model}.webp`; img.alt = `Rendu 3D : ${it.name}`; img.loading = 'lazy'; img.width = 640; img.height = 640;
   fig.append(img, el('span', 'card-year', String(it.year)));
@@ -32,6 +32,25 @@ for (const it of items) {
   body.append(tags, el('h3', '', it.name), el('p', 'card-tagline', it.tagline), el('p', 'card-text', it.text));
   card.append(fig, body);
   grid.append(card);
+}
+
+// ── souvenirs sauvés pendant la visite 3D (partagés avec le musée par le stockage du navigateur)
+let seen = [];
+try { seen = JSON.parse(localStorage.getItem('mrh-seen') || '[]'); } catch { seen = []; }
+const seenSet = new Set(seen);
+for (const card of grid.children) {
+  if (!seenSet.has(card.dataset.model)) continue;
+  card.classList.add('seen');
+  card.querySelector('.card-tags').append(el('span', 'tag tag-seen', 'Souvenir sauvé'));
+}
+const savedCount = items.filter((it) => seenSet.has(it.model)).length;
+$('saved').textContent = savedCount ? `Souvenirs sauvés pendant votre visite : ${savedCount} / ${items.length}` : 'Visitez le musée pour sauver ces souvenirs : chaque œuvre approchée est marquée ici.';
+if (new URLSearchParams(location.search).has('retour')) {
+  $('retour').hidden = false;
+  $('retour-title').textContent = savedCount >= items.length ? 'Tous les souvenirs sont sauvés' : `${savedCount} souvenir${savedCount > 1 ? 's' : ''} sauvé${savedCount > 1 ? 's' : ''} sur ${items.length}`;
+  $('retour-text').textContent = savedCount >= items.length
+    ? 'La machine vous a ramenés en 2026 avec la mémoire intacte. Tout ce que vous avez vu reste à inventer : à vous de jouer.'
+    : 'La machine vous a ramenés en 2026. Les œuvres que vous avez approchées sont marquées dans le catalogue ; les autres s\'effacent encore. Vous pouvez y retourner.';
 }
 
 const state = { room: 'all', kind: 'all' };
@@ -101,5 +120,6 @@ function visit() {
   setTimeout(go, 4500);
 }
 document.querySelectorAll('[data-visit]').forEach((b) => b.addEventListener('click', visit));
+$('btn-smash').addEventListener('click', () => import('./casse-site.js').then((m) => m.startCasseSite()));
 // si l'on revient avec le bouton « précédent », la page doit être de nouveau utilisable
 addEventListener('pageshow', () => { leaving = false; $('warp').hidden = true; $('warp').className = 'warp'; document.body.classList.remove('leaving'); });

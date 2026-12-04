@@ -223,6 +223,7 @@ export async function initDecor(w) {
   w.say = say;
   function say(who, text) {
     $('bubble-who').textContent = who; $('bubble-text').textContent = text; $('bubble').hidden = false;
+    w.onSay?.(who, text);
     clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => { $('bubble').hidden = true; }, 7000);
   }
   const ROBOT = [
@@ -278,6 +279,7 @@ export async function initDecor(w) {
     renderer.shadowMap.needsUpdate = true;
     $('btn-night').setAttribute('aria-pressed', String(on)); $('btn-night').textContent = on ? 'Jour' : 'Nuit';
   }
+  w.setNight = setNight;
   w.actions.night = () => { setNight(!night); say('Borne jour / nuit', night ? 'La nuit tombe sur le musée suspendu.' : 'Le jour se lève sur 2046.'); };
   $('btn-night').addEventListener('click', () => setNight(!night));
 

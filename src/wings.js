@@ -270,6 +270,26 @@ export function initWings(w) {
     async numerique(wg) {
       const [quant, rack, robot, kiosk] = await Promise.all([load('d_quantique', { height: 3.6 }), load('d_serveur', { height: 2.4 }), load('robot', { height: 1.3 }), load('borne', { height: 1.35 })]);
       if (quant) placeDecor(quant, wg, 0, 0, { y: 2.6, r: 0, face: false });
+      // le classement du Dédale s'affiche en lettres de lumière au fond de la salle
+      let scores = [];
+      try { const r = await fetch('./api/scores'); if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error(); scores = await r.json(); }
+      catch { try { scores = JSON.parse(localStorage.getItem('dedale-scores') || '[]'); } catch { scores = []; } }
+      const top = [...scores].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 5);
+      const board = canvasTexture(1024, 512, (ctx, cw, ch) => {
+        ctx.fillStyle = 'rgba(8,6,18,0.86)'; ctx.fillRect(0, 0, cw, ch);
+        ctx.strokeStyle = '#b388ff'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, cw - 16, ch - 16);
+        ctx.fillStyle = '#35dcff'; ctx.font = `700 46px ${SANS}`; ctx.fillText('LE DÉDALE DU TEMPS · MEILLEURS SCORES', 44, 78);
+        ctx.font = `500 50px ${SANS}`;
+        if (!top.length) { ctx.fillStyle = '#d9d4ff'; ctx.fillText('Aucune partie enregistrée.', 44, 190); ctx.fillText('Jouez au Dédale depuis l\'accueil !', 44, 260); }
+        top.forEach((r, i) => {
+          const y = 162 + i * 68;
+          ctx.fillStyle = i ? '#d9d4ff' : '#ffe66d'; ctx.textAlign = 'left'; ctx.fillText(`${i + 1}.  ${String(r.pseudo || '?').slice(0, 16)}`, 44, y);
+          ctx.textAlign = 'right'; ctx.fillText(String(r.score || 0), cw - 44, y);
+        });
+      });
+      const [bx, bz] = wg.at(Math.PI, 10.1);
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshBasicMaterial({ map: board, transparent: true }));
+      panel.position.set(bx, 4.4, bz); panel.rotation.y = Math.atan2(wg.cx - bx, wg.cz - bz); panel.userData.noAO = true; scene.add(panel);
       if (rack) clones(rack, 10).forEach((m, i) => placeDecor(m, wg, (Math.floor(i / 2) + 1) * step + (i % 2 ? 0.13 : -0.13), 9.3, { r: 0.6 }));
       if (robot) placeDecor(robot, wg, 0.55, 3.4, { r: 0.45, shadow: 0.9 });
       if (kiosk) clones(kiosk, 2).forEach((m, i) => placeDecor(m, wg, i ? 2.1 : 4.2, 3.2, { r: 0.4, shadow: 0.8 }));
@@ -285,7 +305,7 @@ export function initWings(w) {
       add(new THREE.Mesh(ringGeo, glow(wg.color)), x, 0.03, z);
       blob(x, 0.02, z, 2.4, 2.4, 0.5);
       obstacles.push({ x, z, r: 0.85 });
-      if (model) { model.position.set(x, 0.9, z); model.rotation.y = Math.atan2(wg.cx - x, wg.cz - z); scene.add(model); }
+      if (model) { model.position.set(x, 0.9, z); model.rotation.y = Math.atan2(wg.cx - x, wg.cz - z); scene.add(model); w.memory?.register(ex.model, model, new THREE.Vector3(x, 0, z)); }
       const [qx, qz] = wg.at(ang + 0.27, 5.4);
       plaque(ex, qx, qz, Math.atan2(wg.cx - qx, wg.cz - qz));
       // clic : on s'approche et la fiche s'ouvre
@@ -295,6 +315,7 @@ export function initWings(w) {
       w.actions[key] = () => {
         w.travel(new THREE.Vector3(vx, EYE, vz), new THREE.Vector3(x, 0.9 + ex.h * 0.5, z));
         w.setTour?.(w.stops.length + wg.base + k); // l'œuvre prend sa place dans la visite guidée
+        w.memory?.save(ex.model);
         w.showInfo({ year: ex.year, name: ex.name, tagline: `${wg.name} · ${ex.tagline} · ${ex.real ? 'invention réelle' : 'souvenir du futur'}`, text: ex.text }, false);
       };
     });
@@ -324,6 +345,7 @@ export function initWings(w) {
     if (!wg.loading) w.say?.(wg.name, wg.intro);
     if (await openWing(wg, false, true)) w.actions[`ex-${wg.id}-${k}`]?.();
   };
+  w.openRoom = (id) => { const wg = wings.find((x) => x.id === id); if (wg) openWing(wg, true); };
   // casse-musée : les portes des salles se ferment le temps de la partie, puis retrouvent leur état
   w.closeWings = () => { for (const wg of wings) { wg.wasOpen = wg.open; wg.open = false; wg.doorTarget = 0; } };
   w.restoreWings = () => { for (const wg of wings) if (wg.wasOpen) { wg.open = true; wg.doorTarget = 1; } };
