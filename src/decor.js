@@ -34,11 +34,12 @@ export async function initDecor(w) {
     });
   }
   w.islands = bobbing; // le combat spatial écarte celles qui gêneraient autour du boss
+  const towers = []; w.towers = towers; // le vaisseau s'y écrase s'il les touche
   if (tours) {
     noShadow(tours);
     [[-190, -100, -120, 1, 0], [210, -110, -40, 1.25, 2], [-150, -105, 170, 0.9, 4], [120, -95, 230, 1.1, 1], [20, -115, -300, 1.5, 3], [-320, -110, 20, 1.4, 5], [330, -100, 160, 1.2, 2.6]].forEach(([x, y, z, s, r], i) => {
       const o = i ? tours.clone() : tours;
-      o.position.set(x, y, z); o.scale.setScalar(s); o.rotation.y = r; outside.add(o);
+      o.position.set(x, y, z); o.scale.setScalar(s); o.rotation.y = r; outside.add(o); towers.push(o);
     });
   }
   if (station) { noShadow(station); station.position.set(180, 330, -420); station.rotation.set(1.0, 0.4, 0.3); outside.add(station); }

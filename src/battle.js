@@ -84,6 +84,59 @@ export function initBattle(w) {
   }
   function boom(p, big) { spark(p, big ? 90 : 46, 0xffb347, big ? 70 : 38, big ? 1.8 : 1.0); spark(p, big ? 50 : 20, 0xffffff, big ? 40 : 22, 0.6); spark(p, 24, 0xff4a2a, 18, 1.4, -6); sfx.boom(big); if (b) b.shake = Math.max(b.shake, big ? 1 : 0.35); }
 
+  // ───────────── Obstacles solides : les tours et les îles ─────────────
+  // Chaque modèle est découpé une fois en petits cubes (2,5 m) : une case occupée = de la matière. Le test de collision
+  // ramène la position du vaisseau dans le repère du modèle et regarde la case, sans calcul lourd.
+  const grids = new Map(), solids = [], sq = new THREE.Vector3();
+  function gridFor(mesh) {
+    const g = mesh.geometry; if (grids.has(g)) return grids.get(g);
+    g.computeBoundingBox(); const bb = g.boundingBox, c = 2.5 / (mesh.matrixWorld.getMaxScaleOnAxis() || 1);
+    const nx = Math.ceil((bb.max.x - bb.min.x) / c) + 1, ny = Math.ceil((bb.max.y - bb.min.y) / c) + 1, nz = Math.ceil((bb.max.z - bb.min.z) / c) + 1;
+    const data = new Uint8Array(nx * ny * nz), pos = g.attributes.position, idx = g.index, n = idx ? idx.count : pos.count;
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), P = new THREE.Vector3();
+    const mark = (v) => { data[Math.floor((v.x - bb.min.x) / c) + nx * (Math.floor((v.y - bb.min.y) / c) + ny * Math.floor((v.z - bb.min.z) / c))] = 1; };
+    for (let t = 0; t + 2 < n; t += 3) {
+      A.fromBufferAttribute(pos, idx ? idx.getX(t) : t); B.fromBufferAttribute(pos, idx ? idx.getX(t + 1) : t + 1); C.fromBufferAttribute(pos, idx ? idx.getX(t + 2) : t + 2);
+      const steps = Math.min(8, Math.max(1, Math.ceil(Math.max(A.distanceTo(B), A.distanceTo(C), B.distanceTo(C)) / c))); // les grands triangles sont échantillonnés
+      for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps - i; j++) { const u = i / steps, v = j / steps; P.copy(A).multiplyScalar(1 - u - v).addScaledVector(B, u).addScaledVector(C, v); mark(P); }
+    }
+    const G = { bb, c, nx, ny, nz, data, center: bb.getCenter(new THREE.Vector3()), radius: bb.getSize(new THREE.Vector3()).length() / 2 };
+    grids.set(g, G); return G;
+  }
+  function buildSolids() {
+    if (solids.length) return;
+    const addSolid = (root, name) => { root.updateWorldMatrix(true, true); root.traverse((o) => { if (o.isMesh) solids.push({ root, mesh: o, G: gridFor(o), inv: new THREE.Matrix4(), center: new THREE.Vector3(), r2: 0, name }); }); };
+    for (const t of w.towers || []) addSolid(t, 'une tour');
+    for (const i of w.islands || []) addSolid(i.o, 'une île');
+  }
+  // les îles bougent doucement : on remet à jour leur repère à chaque image (13 objets, c'est négligeable)
+  function refreshSolids() {
+    for (const s of solids) {
+      s.inv.copy(s.mesh.matrixWorld).invert(); s.center.copy(s.G.center).applyMatrix4(s.mesh.matrixWorld);
+      const r = s.G.radius * s.mesh.matrixWorld.getMaxScaleOnAxis() + 6; s.r2 = r * r;
+    }
+  }
+  function solidAt(pw) {
+    for (const s of solids) {
+      if (!s.root.visible || pw.distanceToSquared(s.center) > s.r2) continue;
+      const G = s.G; sq.copy(pw).applyMatrix4(s.inv);
+      const i = Math.floor((sq.x - G.bb.min.x) / G.c), j = Math.floor((sq.y - G.bb.min.y) / G.c), k = Math.floor((sq.z - G.bb.min.z) / G.c);
+      // la case du vaisseau et ses voisines : cela lui donne à peu près sa demi-envergure
+      for (let a = -1; a <= 1; a++) for (let e = -1; e <= 1; e++) for (let d = -1; d <= 1; d++) {
+        const x = i + a, y = j + e, z = k + d;
+        if (x >= 0 && y >= 0 && z >= 0 && x < G.nx && y < G.ny && z < G.nz && G.data[x + G.nx * (y + G.ny * z)]) return s;
+      }
+    }
+    return null;
+  }
+  const prevPos = new THREE.Vector3(), probe = new THREE.Vector3();
+  // teste le trajet parcouru pendant l'image, par pas de 2 m, pour ne pas traverser un mur à grande vitesse
+  function crashTest(from, to) {
+    const n = Math.min(8, Math.max(1, Math.ceil(from.distanceTo(to) / 2)));
+    for (let i = 1; i <= n; i++) { const s = solidAt(probe.lerpVectors(from, to, i / n)); if (s) return s; }
+    return null;
+  }
+
   // ───────────── Gaïa, construite en code pour être entièrement animée ─────────────
   // Redresse un modèle généré : son plus grand axe devient vertical, son extrémité la plus large va en bas.
   function upright(model) {
@@ -251,6 +304,7 @@ export function initBattle(w) {
     w.closeInfo(); state.tween = null;
     enemyModel ??= await loadModel('ennemi').then((m) => { const h = fit(m, { width: 11 }); h.children[0].quaternion.premultiply(ENEMY_NOSE); h.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); return h; }).catch(() => null);
     if (!boss) await buildBoss();
+    buildSolids();
     // téléportation : le vaisseau apparaît directement en l'air, au-dessus du parvis, déjà lancé
     const spawn = new THREE.Vector3(0, 78, 150);
     b = { mode: 'fight', t: 0, hp: 100, kills: 0, shake: 0, paused: false, cool: 0, side: 1, spawn: 2.5, stick: { x: 0, y: 0 }, firing: false, mouseT: 0, mx: 0, my: 0, roll: 0, hurtT: 0, tp: 1,
@@ -279,7 +333,7 @@ export function initBattle(w) {
     if (!b) return;
     const ship = w.ship; cleanup(); music(null);
     for (const i of w.islands || []) i.o.visible = true;
-    ship.group.position.copy(b.home.p); ship.group.quaternion.copy(b.home.q); ship.group.scale.copy(b.home.s); for (const c of ship.cables) c.visible = true;
+    ship.group.position.copy(b.home.p); ship.group.quaternion.copy(b.home.q); ship.group.scale.copy(b.home.s); ship.group.visible = true; for (const c of ship.cables) c.visible = true;
     tint(0); scene.fog.density = sky0.fogD; scene.backgroundIntensity = sky0.bg; sky0 = null;
     bolts.visible = parts.visible = false; renderer.shadowMap.needsUpdate = true;
     document.body.classList.remove('flying', 'battling'); $('battle').hidden = true; document.exitPointerLock?.();
@@ -295,7 +349,7 @@ export function initBattle(w) {
     setTimeout(() => { if (b?.mode === 'bossIntro') { sfx.roar(); music('boss'); } }, 2600);
   }
   function die() {
-    b.mode = 'dead'; boom(b.p.pos, true); music(null); document.exitPointerLock?.();
+    b.mode = 'dead'; boom(b.p.pos, true); boom(b.p.pos, true); w.ship.group.visible = false; music(null); document.exitPointerLock?.(); // le vaisseau disparaît dans l'explosion
     $('b-end').hidden = false; $('b-end-title').textContent = 'Vaisseau détruit'; $('b-end-text').textContent = boss.g.visible ? 'Gaïa est encore debout. Visez l\'œil quand il est ouvert.' : `${b.kills} chasseurs abattus sur ${GOAL}.`;
     $('b-retry').hidden = false; $('b-retry').focus();
   }
@@ -349,8 +403,14 @@ export function initBattle(w) {
       const inBoss = boss?.g.visible && boss.y > -200;
       if (!inBoss && Math.abs(p.pos.x) < 56 && Math.abs(p.pos.z) < 40 && p.pos.y < 26 && b.mode !== 'takeoff') { p.pitch = Math.max(p.pitch, 0.3); p.pos.y += 26 * dt; }
       b.fwd.set(-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch));
+      prevPos.copy(p.pos);
       p.pos.addScaledVector(b.fwd, p.speed * dt);
       if (control && b.slide) { tmp.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); p.pos.addScaledVector(tmp, b.slide * 46 * dt); } // glissade latérale de l'esquive
+      // tours et îles : on s'y écrase. Hors des phases jouables, le pilote automatique passe simplement au-dessus.
+      refreshSolids(); b.grace = Math.max(0, (b.grace ?? 1.2) - dt);
+      const wall = crashTest(prevPos, p.pos);
+      if (wall && control && b.grace <= 0) { p.pos.copy(prevPos); die(); $('b-end-text').textContent = `Vous avez percuté ${wall.name}. Elles sont solides : contournez-les, ou passez au-dessus.`; return true; }
+      if (wall && !control) { p.pos.y += 60 * dt; p.pitch = Math.max(p.pitch, 0.25); b.grace = 1.5; }
       if (inBoss) { // on ne traverse ni le bulbe ni le bouton de pétales : le vaisseau s'écarte tout seul avant de toucher
         for (const [cy, rad] of [[BOSS_Y + boss.y + 10, BR + 10], [boss.y + 86, 46]]) {
           tmp.set(p.pos.x, p.pos.y - cy, p.pos.z); const d = tmp.length();

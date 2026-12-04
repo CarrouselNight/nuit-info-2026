@@ -1,5 +1,8 @@
 // Page « Comment marche notre copilote ? » : état du service en direct et liens de test.
 import { CATALOGUE, EXEMPLES } from './copilote-core.js';
+import { initCrt } from './crt.js';
+
+initCrt();
 
 document.getElementById('n-total').textContent = CATALOGUE.length;
 EXEMPLES.forEach((ex, i) => { const a = document.getElementById(`t${i + 1}`); if (a) a.href = `./index.html?q=${encodeURIComponent(ex.texte)}#copilote`; });

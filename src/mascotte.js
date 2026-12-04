@@ -2,6 +2,7 @@
 // Moteur commun aux trois pages. Chaque page lui signale ce qui se passe (arrivée, erreur, réussite, inactivité)
 // et Disquette décide de parler ou non selon le réglage choisi par l'utilisateur, qui est mémorisé.
 import './mascotte.css';
+import { initCrt } from './crt.js';
 
 const KEY = 'mrh-mascotte';
 const LEVELS = [
@@ -50,6 +51,7 @@ const SVG = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
 export function initMascotte({ page }) {
   let st = { level: 2, min: false, clippy: false, son: false, vus: {} };
   try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* stockage indisponible : réglages par défaut */ }
+  const crt = initCrt(); // le filtre « vieil écran », réglable dans le panneau
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* sans importance */ } };
 
   // ───────────── Interface ─────────────
@@ -70,6 +72,7 @@ export function initMascotte({ page }) {
       <p class="mq-small" id="mq-level-text"></p>
       <label class="mq-check"><input type="checkbox" id="mq-clippy"> Mode Clippy <small>(volontairement insistant, pour comparer)</small></label>
       <label class="mq-check"><input type="checkbox" id="mq-son"> Petit son à chaque bulle</label>
+      <label class="mq-check"><input type="checkbox" id="mq-crt"> Effet vieil écran <small>(sur tout le site)</small></label>
       <div class="mq-actions">
         <button id="mq-help">Aide sur cette page</button>
         <button id="mq-min">Réduire <kbd>Alt</kbd>+<kbd>M</kbd></button>
@@ -135,7 +138,7 @@ export function initMascotte({ page }) {
     $('mq-level').value = st.level; $('mq-level').setAttribute('aria-valuetext', LEVELS[st.level].name);
     $('mq-level-name').textContent = st.clippy ? 'Clippy !' : LEVELS[st.level].name;
     $('mq-level-text').textContent = st.clippy ? 'Mode Clippy : je parle tout le temps, pour tout, et mes bulles ne partent pas toutes seules. Décochez la case pour retrouver votre réglage.' : LEVELS[st.level].text;
-    $('mq-clippy').checked = st.clippy; $('mq-son').checked = st.son;
+    $('mq-clippy').checked = st.clippy; $('mq-son').checked = st.son; $('mq-crt').checked = crt.isOn();
     root.classList.toggle('min', st.min); root.classList.toggle('clippy', st.clippy);
     $('mq-tab').hidden = !st.min;
     root.dataset.mood = st.level === 0 && !st.clippy ? 'sleep' : (bubble.hidden ? 'idle' : root.dataset.mood || 'idle');
@@ -147,6 +150,7 @@ export function initMascotte({ page }) {
   });
   $('mq-clippy').addEventListener('change', (e) => { st.clippy = e.target.checked; persist(); refresh(); if (st.clippy) show(CLIPPY_LINES[0], { sticky: true, actions: [{ label: 'Non merci', run: () => {} }, { label: 'Arrêter le mode Clippy', run: () => { st.clippy = false; persist(); refresh(); } }] }); else close(); });
   $('mq-son').addEventListener('change', (e) => { st.son = e.target.checked; persist(); blip(); });
+  $('mq-crt').addEventListener('change', (e) => crt.set(e.target.checked));
   $('mq-gear').addEventListener('click', () => { panel.hidden = !panel.hidden; $('mq-gear').setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) { bubble.hidden = true; $('mq-level').focus(); } });
   function minimize(on) { st.min = on; persist(); close(); panel.hidden = true; refresh(); (on ? $('mq-tab') : avatar).focus(); if (!on) say('Me revoilà. Je garde le même réglage qu\'avant.', { force: true, mood: 'happy' }); }
   $('mq-min').addEventListener('click', () => minimize(true));

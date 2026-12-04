@@ -1,0 +1,21 @@
+/* Filtre « vieil écran de télévision », posé par-dessus tout le site. Volontairement léger : tout doit rester lisible.
+   Il ne capte aucun clic et se coupe dans les réglages de Disquette. */
+.crt { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; display: none; overflow: hidden; }
+html.crt-on .crt {
+  display: block;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.1) 2px 3px),                                                     /* lignes de balayage */
+    repeating-linear-gradient(to right, rgba(255, 40, 40, 0.022) 0 1px, rgba(40, 255, 90, 0.016) 1px 2px, rgba(60, 90, 255, 0.022) 2px 3px),   /* grille rouge, vert, bleu */
+    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.3) 100%);                                                          /* coins assombris du tube */
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.35);
+}
+/* une bande claire qui descend lentement, comme sur un tube mal réglé */
+html.crt-on .crt::after { content: ""; position: absolute; left: 0; right: 0; top: -22vh; height: 20vh; background: linear-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0)); animation: crt-roll 9s linear infinite; }
+/* très léger scintillement */
+html.crt-on .crt::before { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.012); animation: crt-flicker 0.14s steps(2) infinite; }
+/* les grands titres bavent un peu en rouge et en cyan, comme sur un vieux poste */
+html.crt-on h1, html.crt-on h2 { text-shadow: 0.6px 0 rgba(255, 70, 70, 0.35), -0.6px 0 rgba(70, 210, 255, 0.35); }
+@keyframes crt-roll { to { transform: translateY(125vh); } }
+@keyframes crt-flicker { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { html.crt-on .crt::after, html.crt-on .crt::before { animation: none; display: none; } }
+@media print { .crt { display: none !important; } }

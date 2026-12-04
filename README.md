@@ -225,6 +225,8 @@ Sans ces variables, le site fonctionne et le copilote affiche « Mode sans IA »
 
 ## Les « plus » du musée
 
+- **Effet vieil écran** : tout le site est recouvert d'un filtre léger de vieux téléviseur (lignes de balayage, coins assombris, bande qui descend). Il reste lisible, ne s'anime pas si le système demande des animations réduites, et se coupe dans les réglages de Disquette (case « Effet vieil écran », mémorisée).
+
 - **Souvenirs qui s'effacent** : une œuvre pas encore vue est un hologramme qui grésille. S'en approcher la sauve (compteur « Souvenirs sauvés : n / 32 », mémorisé dans le navigateur). Bouton « Tout oublier » dans le panneau « Œuvres ».
 - **Retour en 2026** : sur la fiche de la machine à remonter le temps, « Rentrer en 2026 par la machine » ramène à l'accueil, où le catalogue marque les souvenirs sauvés.
 - **Voix** : le bouton « Voix » fait lire les fiches et les bulles par la synthèse vocale du navigateur.
@@ -254,6 +256,7 @@ Code : `src/depths.js` et `src/depths-data.js` (lieux souterrains), `src/flight.
 Accès : la borne rouge « Mission » sous le vaisseau suspendu, ou « Défendre le musée » dans le panneau « Œuvres ». Il existe aussi un accès caché : au fond de la galerie, à droite de la machine à remonter le temps, trois petits boutons rouges sont posés au bas du grand panneau sombre (« Hangar · ne pas toucher »). Il faut les allumer tous les trois. Dans tous les cas on est téléporté directement en l'air, vaisseau lancé, dans un éclair. Code : `src/battle.js`.
 
 - **Piloter** : à la souris, le nez du vaisseau suit directement le geste ; au clavier (flèches ou Z Q S D), le manche répond tout de suite et revient au centre dès qu'on lâche. Le vaisseau ralentit dans les virages pour tourner serré, **Q** et **D** esquivent : le vaisseau se couche sur l'aile et glisse de côté. **Maj** donne le turbo. **Tirer** : clic ou Espace maintenu, avec une légère aide à la visée. Les flèches roses au bord de l'écran indiquent les ennemis.
+- **Décor solide** : les tours et les îles flottantes sont de vrais obstacles. Le vaisseau explose s'il les touche (collision calculée sur la forme réelle des modèles, découpés en cubes de 2,5 m).
 - **Première partie** : abattre dix chasseurs-graines, qui ripostent. Chaque chasseur abattu répare un peu la coque.
 - **Gaïa** : au dixième, une plante colossale monte des nuages et referme ses pétales sur le musée. Son œil est son seul point faible, et seulement quand la paupière est ouverte.
   Elle est faite de trois modèles 3D détaillés (corps de racines, pétale carnassier, tentacule d'épines) animés par le code : le corps respire, ses veines luisent plus fort à chaque phase, les huit tentacules ondulent en continu (déformation dans le shader) et fouettent à chaque salve, les pétales frémissent, l'iris change de couleur et la pupille se contracte avant le rayon. Des versions allégées sont chargées en qualité basse.
