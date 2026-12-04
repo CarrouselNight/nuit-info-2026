@@ -1,6 +1,6 @@
 // Interface du copilote « Le Conservateur » sur la page d'accueil.
-// Le navigateur ne connaît aucune clé : il appelle /api/copilote sur notre serveur.
-// Si ce serveur ne répond pas (site statique, panne), la même question est traitée ici, sans IA.
+// Aucune clé d'API nulle part : l'IA est un petit modèle de langue qui tourne sur notre propre serveur.
+// Le navigateur appelle /api/copilote ; si ce serveur ou son modèle ne répond pas, la même question est traitée ici, sans IA.
 import { CATALOGUE, EXEMPLES, MAX_QUESTION, byId, cleanQuestion, localAnswer } from './copilote-core.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +15,7 @@ const CONF = {
 export async function ask(question) {
   const q = cleanQuestion(question);
   try {
-    const r = await fetch('./api/copilote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }), signal: AbortSignal.timeout(16000) });
+    const r = await fetch('./api/copilote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }), signal: AbortSignal.timeout(75000) }); // un petit serveur peut mettre jusqu'à une minute
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const j = await r.json();
     if (typeof j?.reponse !== 'string') throw new Error('réponse illisible');
@@ -28,7 +28,7 @@ export async function ask(question) {
 
 export function initCopilote({ onAnswer, onError, showCard } = {}) {
   const form = $('copi-form'), input = $('copi-q'), status = $('copi-status'), out = $('copi-answer'), send = $('copi-send'), error = $('copi-error');
-  let busy = false;
+  let busy = false, hasAI = false;
 
   for (const ex of EXEMPLES.slice(0, 3)) {
     const b = el('button', `chip${ex.piege ? ' chip-trap' : ''}`);
@@ -39,18 +39,23 @@ export function initCopilote({ onAnswer, onError, showCard } = {}) {
   // état du service, affiché avant toute question
   fetch('./api/copilote', { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((s) => {
     if (status.textContent) return;
-    status.textContent = s?.ia ? `IA disponible (modèle ${s.modele}).` : 'Mode sans IA : le Conservateur cherche dans les cartels du musée. Toutes les fonctions restent utilisables.';
+    hasAI = !!s?.ia;
+    status.textContent = s?.ia ? `IA disponible : modèle local « ${s.modele} », hébergé sur notre serveur. Aucune clé, aucun service extérieur.` : 'Mode sans IA : le Conservateur cherche dans les cartels du musée. Toutes les fonctions restent utilisables.';
   });
 
   function render(q, a) {
     out.textContent = '';
     const head = el('p', 'copi-badges');
-    head.append(el('span', `badge ${a.mode === 'ia' ? 'badge-ia' : 'badge-local'}`, a.mode === 'ia' ? `Réponse IA · ${a.modele || 'modèle'}` : 'Mode sans IA'));
+    head.append(el('span', `badge ${a.mode === 'ia' ? 'badge-ia' : 'badge-local'}`, a.mode === 'ia' ? `Réponse IA locale · ${a.modele || 'modèle'}` : 'Mode sans IA'));
     const [label, why] = CONF[a.confiance] || CONF.moyenne;
     const c = el('span', `badge badge-${a.confiance}`, label); c.title = why; head.append(c);
-    head.append(el('span', 'badge badge-calls', a.cache ? '0 appel IA (réponse déjà en mémoire)' : `${a.appels_ia || 0} appel IA`));
+    head.append(el('span', 'badge badge-calls', a.cache ? '0 appel IA (réponse déjà en mémoire)' : `${a.appels_ia || 0} appel IA${a.duree_ms ? ` · ${(a.duree_ms / 1000).toFixed(1)} s` : ''}`));
     out.append(el('p', 'copi-asked', `« ${q} »`), head);
     out.append(el('p', 'copi-text', a.reponse));
+    if (a.mode === 'ia' && a.verifie?.length) { // ce que le code sait avec certitude, à côté de ce que le modèle a rédigé
+      const box = el('div', 'copi-verified'); box.append(el('p', 'copi-sub', 'Vérifié par le musée, sans IA'));
+      const ul = el('ul'); for (const line of a.verifie) ul.append(el('li', '', line)); box.append(ul); out.append(box);
+    }
     if (a.mode !== 'ia') out.append(el('p', 'copi-note', `Réponse obtenue sans intelligence artificielle${a.raison ? ` (${a.raison})` : ''} : je repère des mots-clés dans les cartels, je ne comprends pas la question comme le ferait un modèle.`));
     const ids = [...new Set([...(a.sources || []), ...(a.parcours || [])])].filter(byId);
     if (ids.length) {
@@ -80,10 +85,10 @@ export function initCopilote({ onAnswer, onError, showCard } = {}) {
     if (!q) { error.textContent = 'Écrivez une question, ou choisissez un des exemples ci-dessous.'; input.setAttribute('aria-invalid', 'true'); input.focus(); onError?.('vide'); return; }
     input.removeAttribute('aria-invalid');
     busy = true; send.disabled = true; form.setAttribute('aria-busy', 'true');
-    status.textContent = 'Le Conservateur consulte les cartels…';
+    status.textContent = hasAI ? 'Le modèle local du musée rédige sa réponse. Sur notre petit serveur, cela peut prendre jusqu\'à une minute…' : 'Le Conservateur consulte les cartels…';
     const a = await ask(q);
     render(q, a);
-    status.textContent = a.mode === 'ia' ? `Réponse affichée (IA, modèle ${a.modele}).` : 'Réponse affichée (mode sans IA).';
+    status.textContent = a.mode === 'ia' ? `Réponse affichée (IA locale, modèle ${a.modele}).` : `Réponse affichée (mode sans IA${hasAI && a.raison ? ` : ${a.raison}` : ''}).`;
     busy = false; send.disabled = false; form.removeAttribute('aria-busy');
     onAnswer?.(q, a);
   }

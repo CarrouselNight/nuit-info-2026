@@ -15,7 +15,6 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
     "three": "^0.170.0"
   },
   "devDependencies": {

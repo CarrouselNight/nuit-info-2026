@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { EXHIBITS } from './src/exhibits.js';
 import { WINGS } from './src/wings-data.js';
-import { retrieve, localAnswer, cleanQuestion, looksLikeInjection, SYSTEM, buildUserMessage, parseModelAnswer, norm, MAX_QUESTION } from './src/copilote-core.js';
+import { retrieve, localAnswer, cleanQuestion, looksLikeInjection, SYSTEM_LOCAL, buildLocalMessage, guardLocal, verified, norm, MAX_QUESTION } from './src/copilote-core.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const TOKEN = process.env.MCP_TOKEN || '';
@@ -37,75 +37,68 @@ function clean(e) {
     score: int(e.score, 1e6), doors: int(e.doors, 1e5), level: int(e.level, 999), walls: int(e.walls, 1e5), shots: int(e.shots, 1e6), date: new Date().toISOString() };
 }
 
-// ───────────── Copilote « Le Conservateur » ─────────────
-// La clé ne quitte jamais le serveur : le navigateur n'appelle que /api/copilote.
-//   ANTHROPIC_API_KEY=...                       → Claude, par le SDK officiel (modèle : COPILOTE_MODEL, « claude-haiku-5-5 » par défaut)
-//   COPILOTE_API_URL=... COPILOTE_API_KEY=...   → tout service « chat completions » (Azure OpenAI, Mistral, modèle local Ollama…), avec COPILOTE_MODEL
-// Sans l'une de ces variables, ou si le service tombe, le copilote répond en mode dégradé (recherche dans les cartels, sans IA).
-const AI = { provider: null, model: process.env.COPILOTE_MODEL || '', client: null, errors: null, day: '', calls: 0, max: Number(process.env.COPILOTE_MAX_PAR_JOUR) || 400 };
-if (process.env.ANTHROPIC_API_KEY) {
+// ───────────── Copilote « Le Conservateur » : un petit modèle de langue LOCAL ─────────────
+// Aucune clé d'API et aucun service extérieur : le modèle tourne sur ce serveur, avec Ollama (http://127.0.0.1:11434).
+//   scripts/ia-locale.sh   installe Ollama et télécharge le modèle (à lancer une fois sur le serveur)
+//   COPILOTE_MODEL   modèle Ollama (défaut « qwen2.5:1.5b »)  ·  OLLAMA_URL   adresse d'Ollama  ·  COPILOTE_DELAI_S   délai maximal (60 s)
+// Si Ollama ou le modèle manque, ou s'il répond trop lentement, le copilote répond en mode dégradé (recherche dans les cartels).
+const AI = { url: (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, ''), model: process.env.COPILOTE_MODEL || 'qwen2.5:1.5b', ready: false, checked: 0, busy: 0,
+  day: '', calls: 0, max: Number(process.env.COPILOTE_MAX_PAR_JOUR) || 2000, delay: (Number(process.env.COPILOTE_DELAI_S) || 60) * 1000 };
+async function checkAI() { // le modèle est-il installé ? revérifié au plus une fois par minute, donc installable sans redémarrer
+  if (Date.now() - AI.checked < 60000) return AI.ready;
+  AI.checked = Date.now();
   try {
-    const { default: Anthropic } = await import('@anthropic-ai/sdk');
-    AI.client = new Anthropic({ timeout: 12000, maxRetries: 1 }); // lit ANTHROPIC_API_KEY dans l'environnement
-    AI.errors = Anthropic; AI.provider = 'anthropic'; AI.model ||= 'claude-haiku-5-5';
-  } catch { console.warn('Copilote : le paquet @anthropic-ai/sdk est absent (npm install). Mode dégradé.'); }
-} else if (process.env.COPILOTE_API_URL && AI.model) AI.provider = 'compatible';
+    const r = await fetch(`${AI.url}/api/tags`, { signal: AbortSignal.timeout(2000) }), j = await r.json();
+    AI.ready = r.ok && (j.models || []).some((m) => m.name === AI.model || m.name === `${AI.model}:latest` || m.model === AI.model);
+  } catch { AI.ready = false; }
+  return AI.ready;
+}
+checkAI().then((ok) => console.log(ok ? `Copilote : modèle local « ${AI.model} » prêt.` : `Copilote : modèle local « ${AI.model} » introuvable sur ${AI.url} (voir scripts/ia-locale.sh). Mode sans IA.`));
 
-async function askAI(question, hits) {
-  const user = buildUserMessage(question, hits);
-  if (AI.provider === 'anthropic') {
-    // un petit modèle, sans réflexion prolongée, pour une réponse courte : c'est le réglage le plus sobre
-    const light = AI.model.startsWith('claude-haiku');
-    const r = await AI.client.messages.create({
-      model: AI.model, max_tokens: light ? 1024 : 4000, system: SYSTEM, messages: [{ role: 'user', content: user }],
-      output_config: { effort: 'low' }, ...(light ? { thinking: { type: 'disabled' } } : {}),
-    });
-    if (r.stop_reason === 'refusal') return { refus: true };
-    return { text: r.content.filter((b) => b.type === 'text').map((b) => b.text).join(''), jetons: { entree: r.usage.input_tokens, sortie: r.usage.output_tokens } };
-  }
-  const key = process.env.COPILOTE_API_KEY || '';
-  const auth = !key ? {} : process.env.COPILOTE_API_URL.includes('.openai.azure.com') ? { 'api-key': key } : { Authorization: `Bearer ${key}` };
-  const r = await fetch(process.env.COPILOTE_API_URL, { method: 'POST', signal: AbortSignal.timeout(12000), headers: { 'Content-Type': 'application/json', ...auth },
-    body: JSON.stringify({ model: AI.model, max_tokens: 500, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }] }) });
+async function askLocal(q, hits, base) {
+  const r = await fetch(`${AI.url}/api/chat`, { method: 'POST', signal: AbortSignal.timeout(AI.delay), headers: { 'Content-Type': 'application/json' },
+    // petit contexte, réponse courte, modèle gardé en mémoire entre deux questions
+    body: JSON.stringify({ model: AI.model, stream: false, keep_alive: '30m', options: { num_ctx: 2048, num_predict: 150, temperature: 0.2 },
+      messages: [{ role: 'system', content: SYSTEM_LOCAL }, { role: 'user', content: buildLocalMessage(q, hits, base) }] }) });
   if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
   const j = await r.json();
-  return { text: j.choices?.[0]?.message?.content || '', jetons: { entree: j.usage?.prompt_tokens ?? null, sortie: j.usage?.completion_tokens ?? null } };
+  return { text: j.message?.content || '', jetons: { entree: j.prompt_eval_count ?? null, sortie: j.eval_count ?? null } };
 }
-const answers = new Map(); // mémoire des réponses : une question déjà posée ne coûte aucun appel
-const asks = new Map();    // 8 questions par minute et par adresse
+const answers = new Map(); // mémoire des réponses : une question déjà posée ne relance pas le modèle
+const asks = new Map();    // 8 questions par minute et par visiteur
 function askLimited(ip) { const now = Date.now(), h = (asks.get(ip) || []).filter((t) => now - t < 60000); h.push(now); asks.set(ip, h); return h.length > 8; }
+// derrière le proxy du site, l'adresse du visiteur est dans un en-tête
+const ipOf = (req) => String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
 async function copilote(question, ip) {
-  const q = cleanQuestion(question);
-  const degrade = (raison) => ({ mode: 'sans-ia', raison, ...localAnswer(q), appels_ia: 0 });
+  const q = cleanQuestion(question), base = localAnswer(q);
+  const degrade = (raison) => ({ mode: 'sans-ia', raison, ...base, verifie: verified(base.sources), appels_ia: 0 });
   if (!q) return degrade('question vide');
-  if (!AI.provider) return degrade('aucune IA configurée sur ce serveur');
-  // garde-fou avant tout appel : une tentative de détournement évidente ne part pas vers le modèle
-  if (looksLikeInjection(q)) return { ...degrade('demande refusée par le filtre, sans appel IA'), mode: 'ia', modele: AI.model };
+  if (!(await checkAI())) return degrade('le modèle local n\'est pas installé sur ce serveur');
+  // garde-fous avant tout calcul : détournement évident, ou question sans rapport avec les cartels
+  if (looksLikeInjection(q)) return degrade('tentative de détournement repérée, modèle non sollicité');
+  const hits = retrieve(q, 3);
+  if (!hits.length) return degrade('rien dans les cartels, modèle non sollicité');
   const k = norm(q);
   if (answers.has(k)) return { ...answers.get(k), appels_ia: 0, cache: true };
   if (askLimited(ip)) return degrade('trop de questions à la minute');
+  if (AI.busy >= 2) return degrade('le modèle local est déjà occupé');
   const today = new Date().toISOString().slice(0, 10);
   if (AI.day !== today) { AI.day = today; AI.calls = 0; }
-  if (AI.calls >= AI.max) return degrade('plafond quotidien d\'appels IA atteint');
-  AI.calls++;
+  if (AI.calls >= AI.max) return degrade('plafond quotidien atteint');
+  AI.calls++; AI.busy++;
+  const t0 = Date.now();
   try {
-    const out = await askAI(q, retrieve(q));
-    if (out.refus) return degrade('le modèle a refusé de répondre');
-    const parsed = parseModelAnswer(out.text);
-    if (!parsed.reponse) return degrade('réponse vide du modèle');
-    const res = { mode: 'ia', modele: AI.model, ...parsed, appels_ia: 1, jetons: out.jetons };
+    const out = await askLocal(q, hits, base), text = guardLocal(out.text, hits);
+    if (!text) return degrade('réponse du modèle écartée par les garde-fous');
+    const sources = base.sources.length ? base.sources : hits.map((h) => h.w.id);
+    const res = { mode: 'ia', modele: AI.model, local: true, reponse: text, confiance: base.confiance, sources, parcours: base.parcours, verifie: verified(sources), appels_ia: 1, jetons: out.jetons, duree_ms: Date.now() - t0 };
     answers.set(k, res); if (answers.size > 200) answers.delete(answers.keys().next().value);
     return res;
   } catch (err) {
-    // on ne journalise que la nature de la panne, jamais la question ni la clé
-    const E = AI.errors;
-    const raison = E && err instanceof E.RateLimitError ? 'quota du service IA dépassé'
-      : E && err instanceof E.AuthenticationError ? 'clé du service IA refusée'
-      : E && err instanceof E.APIConnectionError ? 'service IA injoignable'
-      : err?.name === 'TimeoutError' ? 'service IA trop lent' : 'service IA en panne';
-    console.warn(`Copilote : ${raison} (${err?.status ?? err?.name ?? 'erreur'})`);
+    const raison = err?.name === 'TimeoutError' ? 'le modèle local a mis trop de temps' : 'le modèle local ne répond pas';
+    console.warn(`Copilote : ${raison} (${err?.status ?? err?.name ?? 'erreur'})`); AI.checked = 0; // on revérifiera sa présence
     return degrade(raison);
-  }
+  } finally { AI.busy--; }
 }
 
 // ───────────── Visites pilotables ─────────────
@@ -234,7 +227,7 @@ createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/copilote') {
-    if (req.method === 'GET') return json(res, 200, { ia: !!AI.provider, fournisseur: AI.provider, modele: AI.provider ? AI.model : null, appels_du_jour: AI.calls, plafond_par_jour: AI.max, question_max: MAX_QUESTION });
+    if (req.method === 'GET') { const ok = await checkAI(); return json(res, 200, { ia: ok, local: true, modele: ok ? AI.model : null, appels_du_jour: AI.calls, plafond_par_jour: AI.max, delai_s: AI.delay / 1000, question_max: MAX_QUESTION }); }
     if (req.method !== 'POST') return json(res, 405, { error: 'méthode non autorisée' });
     const origin = req.headers.origin; // un autre site ne doit pas consommer notre quota
     if (origin && new URL(origin).host !== req.headers.host) return json(res, 403, { error: 'origine refusée' });
@@ -242,7 +235,7 @@ createServer(async (req, res) => {
     if (body === null) return json(res, 413, { error: 'question trop longue' });
     let q; try { q = JSON.parse(body)?.question; } catch { return json(res, 400, { error: 'JSON illisible' }); }
     if (typeof q !== 'string') return json(res, 400, { error: 'question manquante' });
-    return json(res, 200, await copilote(q, req.socket.remoteAddress));
+    return json(res, 200, await copilote(q, ipOf(req)));
   }
 
   if (url.pathname === '/api/visite/ping') return json(res, 200, { ok: true });
