@@ -73,7 +73,6 @@ export function initFlight(w) {
   // en phase de capture : pendant le vol, ces touches ne vont ni au visiteur à pied ni au casse-musée (Espace = saut)
   addEventListener('keydown', (e) => {
     if (!f || e.target.closest?.('input, select, textarea')) return;
-    if (e.code === 'KeyP') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) setManual(!f.manual); return; }
     if (e.code === 'Space') { e.preventDefault(); e.stopPropagation(); keysIn.fire = true; return; }
     const k = KEYMAP[e.code];
     if (k && f.manual) { e.preventDefault(); e.stopPropagation(); keysIn[k] = true; }
@@ -97,15 +96,14 @@ export function initFlight(w) {
 
   // ───────────── Interface du vol ─────────────
   const hud = $('flight-hud'), modeBtn = $('fh-mode'), keysHint = $('fh-keys'), scoreEl = $('fh-score'), aim = $('fh-aim');
-  const HINT_AUTO = '<kbd>P</kbd> piloter · <kbd>Espace</kbd> ou clic : roquette · <kbd>Échap</kbd> fin du vol';
+  const HINT_AUTO = '<kbd>Espace</kbd> ou clic : roquette · <kbd>Échap</kbd> fin du vol';
   const HINT_MANUAL = '<kbd>Z</kbd><kbd>S</kbd> ou <kbd>↑</kbd><kbd>↓</kbd> monter, descendre · <kbd>Q</kbd><kbd>D</kbd> ou <kbd>←</kbd><kbd>→</kbd> virer · <kbd>Maj</kbd> turbo · <kbd>Espace</kbd> ou clic : roquette · <kbd>P</kbd> pilote auto';
   function showMode(manual) {
     document.body.classList.toggle('piloting', manual);
-    modeBtn.setAttribute('aria-pressed', String(manual));
-    modeBtn.innerHTML = manual ? 'Pilote auto <kbd>P</kbd>' : 'Piloter <kbd>P</kbd>';
     keysHint.innerHTML = manual ? HINT_MANUAL : HINT_AUTO;
   }
-  modeBtn.addEventListener('click', () => { if (f) setManual(!f.manual); modeBtn.blur(); });
+  // le vol est une visite commentée ; pour prendre les commandes, un seul bouton : la mission
+  modeBtn.addEventListener('click', () => { if (!f) return; modeBtn.blur(); end(); w.startBattle?.(false); });
   for (const b of hud.querySelectorAll('[data-k]')) {
     const k = b.dataset.k;
     const off = () => { padIn[k] = false; b.classList.remove('on'); };
@@ -441,7 +439,7 @@ export function initFlight(w) {
   $('skip-flight').addEventListener('click', end);
   addEventListener('keydown', (e) => { if (f && e.key === 'Escape') end(); });
   const li = document.createElement('li'), b = document.createElement('button');
-  b.innerHTML = '<span class="y" style="color:#35dcff">▲</span><span>Vol en navette <small>· tour du musée, pilotable</small></span>';
+  b.innerHTML = '<span class="y" style="color:#35dcff">▲</span><span>Vol en navette <small>· tour du musée commenté</small></span>';
   b.addEventListener('click', start); li.append(b); $('place-list').append(li);
   animated.push((dt, t) => { btn.position.y = 1.04 + Math.sin(t * 3) * 0.008; });
 }

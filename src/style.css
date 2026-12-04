@@ -230,3 +230,10 @@ body.playing #floors, body.flying #floors, body.riding #hint { display: none; }
 body.riding #floors { pointer-events: none; opacity: .6; }
 #fade.quick { transition-duration: .22s; }
 @media (max-width: 760px) { #floors button span { display: none; } #floors button { padding: 4px; } }
+
+/* éclair de téléportation au début de la mission */
+#b-tp { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 55%, #fff 0, #9ff0ff 14%, rgba(53, 220, 255, 0.55) 34%, rgba(53, 220, 255, 0) 70%); }
+#b-tp.show { animation: btp .8s ease-out; }
+@keyframes btp { 0% { opacity: 1; transform: scale(0.25); } 35% { opacity: 1; } 100% { opacity: 0; transform: scale(2.6); } }
+@media (prefers-reduced-motion: reduce) { #b-tp.show { animation: none; } }
+#fh-mode { background: rgba(255, 90, 74, .2); border-color: rgba(255, 90, 74, .7); }

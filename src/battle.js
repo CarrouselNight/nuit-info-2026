@@ -251,15 +251,20 @@ export function initBattle(w) {
     w.closeInfo(); state.tween = null;
     enemyModel ??= await loadModel('ennemi').then((m) => { const h = fit(m, { width: 11 }); h.children[0].quaternion.premultiply(ENEMY_NOSE); h.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); return h; }).catch(() => null);
     if (!boss) await buildBoss();
-    b = { mode: 'takeoff', t: 0, hp: 100, kills: 0, shake: 0, paused: false, cool: 0, side: 1, spawn: 2, stick: { x: 0, y: 0 }, firing: false, mouseT: 0, roll: 0, hurtT: 0,
-      p: { pos: ship.group.position.clone(), yaw: 0, pitch: 0.35, speed: 30 }, fwd: new THREE.Vector3(0, 0, -1), cam: camera.position.clone(),
-      home: { p: ship.group.position.clone(), q: ship.group.quaternion.clone() }, said: 0, story: 0 };
+    // téléportation : le vaisseau apparaît directement en l'air, au-dessus du parvis, déjà lancé
+    const spawn = new THREE.Vector3(0, 78, 150);
+    b = { mode: 'fight', t: 0, hp: 100, kills: 0, shake: 0, paused: false, cool: 0, side: 1, spawn: 2.5, stick: { x: 0, y: 0 }, firing: false, mouseT: 0, mx: 0, my: 0, roll: 0, hurtT: 0, tp: 1,
+      p: { pos: spawn.clone(), yaw: 0, pitch: 0, speed: 58 }, fwd: new THREE.Vector3(0, 0, -1), cam: spawn.clone().add(new THREE.Vector3(0, 5, 17)),
+      home: { p: ship.group.position.clone(), q: ship.group.quaternion.clone(), s: ship.group.scale.clone() }, said: 0, story: 0 };
+    ship.group.position.copy(spawn); renderer.shadowMap.needsUpdate = true; // son ombre quitte la galerie
     sky0 = { bg: scene.backgroundIntensity, fog: scene.fog.color.clone(), fogD: scene.fog.density, sun: sun.intensity, sunC: sun.color.clone(), hemi: hemi.intensity };
     for (const c of ship.cables) c.visible = false;
     bolts.visible = parts.visible = true; scene.fog.density = 0.0009;
     document.body.classList.add('flying', 'battling'); $('battle').hidden = false; $('b-end').hidden = true; $('b-story').textContent = '';
     if (matchMedia('(pointer: fine)').matches) renderer.domElement.requestPointerLock?.()?.catch?.(() => {});
     w.cameraOverride = tick; music('fight');
+    const tpEl = $('b-tp'); tpEl.classList.remove('show'); requestAnimationFrame(() => tpEl.classList.add('show')); // éclair de téléportation
+    spark(spawn, 70, 0x35dcff, 46, 0.9); tone(180, 0.5, 'sawtooth', 0.05, 900); tone(1200, 0.25, 'triangle', 0.04, -600, 0.35);
     msg('Des graines hostiles approchent : défendez le musée', 3200, true);
     if (atBoss) { b.kills = GOAL; b.p.pos.set(0, 60, 230); b.p.yaw = 0; b.p.pitch = 0; b.p.speed = 62; b.mode = 'fight'; bossIntro(); }
   }
@@ -274,7 +279,7 @@ export function initBattle(w) {
     if (!b) return;
     const ship = w.ship; cleanup(); music(null);
     for (const i of w.islands || []) i.o.visible = true;
-    ship.group.position.copy(b.home.p); ship.group.quaternion.copy(b.home.q); for (const c of ship.cables) c.visible = true;
+    ship.group.position.copy(b.home.p); ship.group.quaternion.copy(b.home.q); ship.group.scale.copy(b.home.s); for (const c of ship.cables) c.visible = true;
     tint(0); scene.fog.density = sky0.fogD; scene.backgroundIntensity = sky0.bg; sky0 = null;
     bolts.visible = parts.visible = false; renderer.shadowMap.needsUpdate = true;
     document.body.classList.remove('flying', 'battling'); $('battle').hidden = true; document.exitPointerLock?.();
@@ -320,14 +325,20 @@ export function initBattle(w) {
     if (control) {
       const kx = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
       const ky = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0);
-      st.x = clamp(st.x + kx * dt * 3, -1, 1); st.y = clamp(st.y + ky * dt * 3, -1, 1);
-      if (!kx) st.x *= Math.max(0, 1 - dt * 1.6); if (!ky) st.y *= Math.max(0, 1 - dt * 1.6);
-      if (!ky && Math.abs(st.y) < 0.08) p.pitch *= Math.max(0, 1 - dt * 0.7); // sans ordre, le vaisseau se remet à plat
-      p.speed += (62 - p.speed) * Math.min(1, dt);
+      // clavier : le manche répond tout de suite et revient au centre dès qu'on lâche
+      st.x = kx ? clamp(st.x + kx * dt * 9, -1, 1) : st.x * Math.max(0, 1 - dt * 10);
+      st.y = ky ? clamp(st.y + ky * dt * 9, -1, 1) : st.y * Math.max(0, 1 - dt * 10);
+      // souris : le nez suit directement le geste, comme une visée
+      p.yaw -= b.mx * 0.0024; p.pitch = clamp(p.pitch - b.my * 0.0024, -1.15, 1.15);
+      b.lean = clamp((b.lean || 0) * Math.max(0, 1 - dt * 6) + b.mx * 0.012, -1, 1); b.mx = 0; b.my = 0;
+      b.mouseT = Math.max(0, b.mouseT - dt);
+      if (!ky && b.mouseT <= 0) p.pitch *= Math.max(0, 1 - dt * 0.9); // sans ordre, le vaisseau se remet à plat
+      const turbo = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      p.speed += ((turbo ? 104 : 58 - 18 * Math.max(Math.abs(st.x), Math.abs(st.y))) - p.speed) * Math.min(1, dt * 2.4); // on ralentit dans les virages : ils sont plus serrés
     } else if (b.mode === 'takeoff') { st.x = 0; st.y = 0; p.speed += (62 - p.speed) * Math.min(1, dt * 0.6); if (t > 3.2) { b.mode = 'fight'; b.t = 0; } }
     else { st.x += ((b.mode === 'victory' ? 0.22 : 0.3) - st.x) * Math.min(1, dt * 2); st.y += (0 - st.y) * Math.min(1, dt * 2); p.pitch *= 1 - Math.min(1, dt * 0.8); p.speed += ((b.mode === 'victory' ? 34 : 48) - p.speed) * Math.min(1, dt); }
     if (b.mode !== 'dead') {
-      p.yaw -= st.x * 1.35 * dt; p.pitch = clamp(p.pitch + st.y * 1.1 * dt, -1.15, 1.15);
+      p.yaw -= st.x * 2.5 * dt; p.pitch = clamp(p.pitch + st.y * 1.9 * dt, -1.15, 1.15);
       // limites de l'arène : demi-tour automatique
       const far = Math.hypot(p.pos.x, p.pos.z) > 360;
       if (far) { let d = Math.atan2(p.pos.x, p.pos.z) - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 1.6); }
@@ -343,8 +354,12 @@ export function initBattle(w) {
           if (d < rad) { p.pos.addScaledVector(tmp.normalize(), rad - d); if (control) hurt(8); }
         }
       }
-      b.roll += (st.x * 0.75 - b.roll) * Math.min(1, dt * 4);
+      b.roll += (clamp(st.x + (b.lean || 0), -1, 1) * 0.8 - b.roll) * Math.min(1, dt * 7);
       euler.set(p.pitch, p.yaw, -b.roll); ship.quaternion.setFromEuler(euler).multiply(NOSE); ship.position.copy(p.pos);
+      if (b.tp > 0) { // apparition : le vaisseau se matérialise et le champ de vision se resserre
+        b.tp = Math.max(0, b.tp - dt * 1.7); ship.scale.copy(b.home.s).multiplyScalar(1 - 0.9 * b.tp * b.tp);
+        camera.fov = 62 + 34 * b.tp * b.tp; camera.updateProjectionMatrix();
+      }
     }
     // — caméra
     if (b.mode === 'bossIntro') {
@@ -355,7 +370,7 @@ export function initBattle(w) {
       tmp.set(0, clamp(boss.y, -40, 10), 0); camera.lookAt(tmp);
     } else {
       camGoal.copy(p.pos).addScaledVector(b.fwd, -15).addScaledVector(UP, 4);
-      b.cam.lerp(camGoal, 1 - Math.exp(-dt * 7)); camera.position.copy(b.cam);
+      b.cam.lerp(camGoal, 1 - Math.exp(-dt * 10)); camera.position.copy(b.cam);
       tmp.copy(p.pos).addScaledVector(b.fwd, 40); camera.lookAt(tmp); camera.rotateZ(-b.roll * 0.35);
     }
     if (b.shake > 0 && !w.reducedMotion) { camera.position.x += R(b.shake * 1.6); camera.position.y += R(b.shake * 1.6); }
@@ -527,10 +542,10 @@ export function initBattle(w) {
   addEventListener('keydown', (e) => {
     if (!b) return;
     if (e.code === 'Space') { e.preventDefault(); b.firing = true; }
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) { e.preventDefault(); keys.add(e.code); }
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'].includes(e.code)) { e.preventDefault(); keys.add(e.code); }
   }, true);
   addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'Space' && b) b.firing = false; });
-  document.addEventListener('mousemove', (e) => { if (!b || document.pointerLockElement !== renderer.domElement) return; b.stick.x = clamp(b.stick.x + e.movementX * 0.0045, -1, 1); b.stick.y = clamp(b.stick.y - e.movementY * 0.0045, -1, 1); });
+  document.addEventListener('mousemove', (e) => { if (!b || document.pointerLockElement !== renderer.domElement || !['fight', 'boss', 'shift'].includes(b.mode)) return; b.mx += e.movementX; b.my += e.movementY; b.mouseT = 1.2; });
   renderer.domElement.addEventListener('pointerdown', () => { if (!b) return; b.firing = true; if (matchMedia('(pointer: fine)').matches && !document.pointerLockElement && b.mode !== 'dead') renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); });
   addEventListener('pointerup', () => { if (b) b.firing = false; });
   $('b-leave').addEventListener('click', end); $('b-quit').addEventListener('click', end);

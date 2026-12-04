@@ -245,10 +245,7 @@ Tous sont accessibles depuis le panneau « Œuvres », rubrique « Autres lieux 
   Toucher une colonne trace un fil lumineux, fait apparaître en hologramme l'œuvre qui y a répondu, et propose d'aller la voir dans le musée.
 - **Le vol en navette** : la borne « Embarquement », sous le vaisseau suspendu, lance un survol commenté de 1 min 45 : sortie par la verrière,
   passage sous les passerelles, îles flottantes, station orbitale, retour. Échap ou « Terminer le vol » pour l'écourter.
-  Le pilote automatique reste le mode par défaut ; **P** (ou le bouton « Piloter ») donne les commandes : Z/S ou ↑/↓ pour monter et descendre,
-  Q/D ou ←/→ pour virer, Maj pour le turbo (croix directionnelle à l'écran sur mobile). **P** de nouveau rend la main au pilote automatique,
-  qui rejoint le parcours au point le plus proche. Dans les deux modes, Espace, un clic ou le bouton « Roquette » tire des roquettes
-  sur les anneaux holographiques semés le long du parcours et sur les navettes et le dirigeable qui tournent autour du musée.
+  Le vol est une visite commentée en pilote automatique ; on peut tirer des roquettes (Espace ou clic). Pour prendre les commandes, un seul bouton pendant le vol : **« Défendre le musée »**, qui lance la mission.
 - **La maquette vivante** : dans le hall, une table porte le musée en miniature. Un point blanc suit le visiteur, les œuvres sauvées passent du cyan à l'or,
   et un clic sur une salle y emmène. Quand le site est servi par `npm start`, les autres visiteurs y apparaissent en lueurs violettes.
 
@@ -256,9 +253,9 @@ Code : `src/depths.js` et `src/depths-data.js` (lieux souterrains), `src/flight.
 
 ## Le combat spatial : défendre le musée
 
-Presque un œuf de Pâques : rien ne l'annonce. Au fond de la galerie, à droite de la machine à remonter le temps, trois petits boutons rouges sont posés au bas du grand panneau sombre (« Hangar · ne pas toucher »). Il faut les allumer tous les trois pour que le vaisseau se décroche. Code : `src/battle.js`.
+Presque un œuf de Pâques : rien ne l'annonce. Au fond de la galerie, à droite de la machine à remonter le temps, trois petits boutons rouges sont posés au bas du grand panneau sombre (« Hangar · ne pas toucher »). Il faut les allumer tous les trois. L'autre accès est le bouton « Défendre le musée » affiché pendant le vol en navette. Dans les deux cas on est téléporté directement en l'air, vaisseau lancé, dans un éclair. Code : `src/battle.js`.
 
-- **Piloter** : souris ou flèches (Z Q S D). **Tirer** : clic ou Espace maintenu, avec une légère aide à la visée. Les flèches roses au bord de l'écran indiquent les ennemis.
+- **Piloter** : à la souris, le nez du vaisseau suit directement le geste ; au clavier (flèches ou Z Q S D), le manche répond tout de suite et revient au centre dès qu'on lâche. Le vaisseau ralentit dans les virages pour tourner serré, **Maj** donne le turbo. **Tirer** : clic ou Espace maintenu, avec une légère aide à la visée. Les flèches roses au bord de l'écran indiquent les ennemis.
 - **Première partie** : abattre dix chasseurs-graines, qui ripostent. Chaque chasseur abattu répare un peu la coque.
 - **Gaïa** : au dixième, une plante colossale monte des nuages et referme ses pétales sur le musée. Son œil est son seul point faible, et seulement quand la paupière est ouverte.
   Elle est faite de trois modèles 3D détaillés (corps de racines, pétale carnassier, tentacule d'épines) animés par le code : le corps respire, ses veines luisent plus fort à chaque phase, les huit tentacules ondulent en continu (déformation dans le shader) et fouettent à chaque salve, les pétales frémissent, l'iris change de couleur et la pupille se contracte avant le rayon. Des versions allégées sont chargées en qualité basse.
