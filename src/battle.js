@@ -333,6 +333,9 @@ export function initBattle(w) {
       b.lean = clamp((b.lean || 0) * Math.max(0, 1 - dt * 6) + b.mx * 0.012, -1, 1); b.mx = 0; b.my = 0;
       b.mouseT = Math.max(0, b.mouseT - dt);
       if (!ky && b.mouseT <= 0) p.pitch *= Math.max(0, 1 - dt * 0.9); // sans ordre, le vaisseau se remet à plat
+      // Q et D : esquive. Le vaisseau se couche sur l'aile et glisse de côté, en plus de virer
+      const side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+      b.slide = (b.slide || 0) + (side - (b.slide || 0)) * Math.min(1, dt * 9);
       const turbo = keys.has('ShiftLeft') || keys.has('ShiftRight');
       p.speed += ((turbo ? 104 : 58 - 18 * Math.max(Math.abs(st.x), Math.abs(st.y))) - p.speed) * Math.min(1, dt * 2.4); // on ralentit dans les virages : ils sont plus serrés
     } else if (b.mode === 'takeoff') { st.x = 0; st.y = 0; p.speed += (62 - p.speed) * Math.min(1, dt * 0.6); if (t > 3.2) { b.mode = 'fight'; b.t = 0; } }
@@ -347,6 +350,7 @@ export function initBattle(w) {
       if (!inBoss && Math.abs(p.pos.x) < 56 && Math.abs(p.pos.z) < 40 && p.pos.y < 26 && b.mode !== 'takeoff') { p.pitch = Math.max(p.pitch, 0.3); p.pos.y += 26 * dt; }
       b.fwd.set(-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch));
       p.pos.addScaledVector(b.fwd, p.speed * dt);
+      if (control && b.slide) { tmp.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); p.pos.addScaledVector(tmp, b.slide * 46 * dt); } // glissade latérale de l'esquive
       if (inBoss) { // on ne traverse ni le bulbe ni le bouton de pétales : le vaisseau s'écarte tout seul avant de toucher
         for (const [cy, rad] of [[BOSS_Y + boss.y + 10, BR + 10], [boss.y + 86, 46]]) {
           tmp.set(p.pos.x, p.pos.y - cy, p.pos.z); const d = tmp.length();
@@ -354,7 +358,7 @@ export function initBattle(w) {
           if (d < rad) { p.pos.addScaledVector(tmp.normalize(), rad - d); if (control) hurt(8); }
         }
       }
-      b.roll += (clamp(st.x + (b.lean || 0), -1, 1) * 0.8 - b.roll) * Math.min(1, dt * 7);
+      b.roll += (clamp(st.x + (b.lean || 0), -1, 1) * 0.8 + (control ? (b.slide || 0) * 0.7 : 0) - b.roll) * Math.min(1, dt * 8);
       euler.set(p.pitch, p.yaw, -b.roll); ship.quaternion.setFromEuler(euler).multiply(NOSE); ship.position.copy(p.pos);
       if (b.tp > 0) { // apparition : le vaisseau se matérialise et le champ de vision se resserre
         b.tp = Math.max(0, b.tp - dt * 1.7); ship.scale.copy(b.home.s).multiplyScalar(1 - 0.9 * b.tp * b.tp);
@@ -371,7 +375,7 @@ export function initBattle(w) {
     } else {
       camGoal.copy(p.pos).addScaledVector(b.fwd, -15).addScaledVector(UP, 4);
       b.cam.lerp(camGoal, 1 - Math.exp(-dt * 10)); camera.position.copy(b.cam);
-      tmp.copy(p.pos).addScaledVector(b.fwd, 40); camera.lookAt(tmp); camera.rotateZ(-b.roll * 0.35);
+      tmp.copy(p.pos).addScaledVector(b.fwd, 40); camera.lookAt(tmp); camera.rotateZ(-b.roll * 0.22);
     }
     if (b.shake > 0 && !w.reducedMotion) { camera.position.x += R(b.shake * 1.6); camera.position.y += R(b.shake * 1.6); }
 
