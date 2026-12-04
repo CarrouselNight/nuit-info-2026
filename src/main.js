@@ -16,6 +16,7 @@ import { startWarp } from './warp.js';
 import { initExtras } from './extras.js';
 import { initDepths } from './depths.js';
 import { initFlight } from './flight.js';
+import './renard.js'; // Espace : un renard vient jouer sur l'écran
 import { initMaquette } from './maquette.js';
 import { initMuseumMascot } from './mascotte-musee.js';
 import { initBattle } from './battle.js';

@@ -248,6 +248,10 @@ Sans modèle, le site fonctionne et le copilote affiche « Mode sans IA ».
 - **Carte postale** : le bouton « Photo » télécharge la vue en cours dans un cadre « J'ai visité 2046 ».
 - **Classement gravé** : les meilleurs scores du Dédale s'affichent sur un panneau lumineux de l'Atelier Numérique.
 - **Le Casse-site** : sur la page d'accueil, « Casser cette page » transforme les éléments du catalogue en briques (souris ou flèches, Espace pour lancer, Échap pour réparer).
+- **Le renard** : sur l'accueil et dans le musée, Espace fait venir un renard par-dessus l'écran. Il fait le tour de l'écran en marchant sur les bords (plafond compris),
+  puis il joue : il chasse le pointeur — la souris — et lui bondit dessus, saute à chaque Espace (salto tous les trois sauts), aime les caresses (clic),
+  s'assoit puis s'endort si on l'oublie, et s'en va après deux clics rapides. Il ne vient pas pendant les jeux où Espace sert à autre chose
+  (vol, combat, casse-musée, casse-site) et s'éclipse jusqu'à leur fin. Code : `src/renard.js` (dessin vectoriel et sons synthétisés, aucun fichier).
 
 ## Les autres lieux du musée
 

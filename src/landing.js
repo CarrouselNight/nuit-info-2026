@@ -5,6 +5,7 @@ import { startWarp } from './warp.js';
 import { initMascotte, distance } from './mascotte.js';
 import { initCopilote } from './copilote.js';
 import { norm } from './copilote-core.js';
+import './renard.js'; // Espace : un renard vient jouer sur l'écran
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (id) => document.getElementById(id);
