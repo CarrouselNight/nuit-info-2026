@@ -42,6 +42,7 @@ export async function initDecor(w) {
   }
   if (station) { noShadow(station); station.position.set(180, 330, -420); station.rotation.set(1.0, 0.4, 0.3); outside.add(station); }
   const flyers = [];
+  w.flyers = flyers; // le vol en navette s'en sert comme cibles pour ses roquettes
   if (dirigeable) {
     noShadow(dirigeable);
     const pivot = new THREE.Group(); pivot.add(dirigeable); outside.add(pivot);
