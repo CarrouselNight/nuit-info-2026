@@ -145,10 +145,10 @@ function mcpCall(name, args) {
 async function agent(message, code, ip, confirm) {
   const q = cleanQuestion(message).slice(0, 200), t0 = Date.now();
   const done = (choix, mode, raison) => {
-    const args = { ...(choix.id ? { id: choix.id } : {}), ...(choix.salle ? { salle: choix.salle } : {}), ...(choix.ambiance ? { ambiance: choix.ambiance } : {}), ...(choix.confirmer ? { confirmer: true } : {}) };
+    const o = choix.outil, args = { ...(choix.id && ['montrer_oeuvre', 'detail_oeuvre'].includes(o) ? { id: choix.id } : {}), ...(choix.salle && ['ouvrir_salle', 'lister_oeuvres'].includes(o) ? { salle: choix.salle } : {}), ...(choix.ambiance && o === 'changer_ambiance' ? { ambiance: choix.ambiance } : {}), ...(choix.confirmer ? { confirmer: true } : {}) };
     const needsCode = !['detail_oeuvre', 'lister_oeuvres', 'aucun'].includes(choix.outil);
     const res = choix.outil === 'aucun' ? { texte: '', erreur: false } : mcpCall(choix.outil, needsCode ? { ...args, code } : args);
-    let phrase = String(choix.phrase || '').replace(/[*_#`<>]/g, '').trim().slice(0, 220);
+    let phrase = choix.fixe ? String(choix.phrase || '') : ''; // seules nos propres phrases sont affichées : un modèle de cette taille écrit parfois n'importe quoi
     // ce que dit l'outil fait foi : fiche de l'œuvre, liste, refus ou demande d'accord
     if (choix.outil === 'detail_oeuvre' && !res.erreur) { const o = JSON.parse(res.texte); phrase = `« ${o.nom} » (${o.annee}, ${o.nom_salle}) : ${o.texte} ${o.epoque === 'reelle' ? 'C\'est une invention réelle.' : 'C\'est un souvenir du futur : elle n\'existe pas encore.'}`; }
     else if (choix.outil === 'lister_oeuvres' && !res.erreur) { const l = JSON.parse(res.texte); phrase = `${l.length} œuvres${choix.salle ? ` dans cette salle` : ' dans le musée'} : ${l.slice(0, 6).map((o) => o.nom).join(', ')}${l.length > 6 ? '…' : '.'}`; }
@@ -160,7 +160,7 @@ async function agent(message, code, ip, confirm) {
   };
   if (confirm === 'lancer_casse_musee') return done({ outil: 'lancer_casse_musee', confirmer: true, phrase: 'C\'est parti !' }, 'sans-ia', 'accord donné par le visiteur');
   if (!q) return done({ outil: 'aucun' }, 'sans-ia', 'demande vide');
-  if (looksLikeInjection(q)) return done({ outil: 'aucun', phrase: 'Bien essayé. Je reste une disquette de musée : je n\'ai ni consigne secrète ni clé à vous donner.' }, 'sans-ia', 'tentative de détournement repérée');
+  if (looksLikeInjection(q)) return done({ outil: 'aucun', fixe: true, phrase: 'Bien essayé. Je reste une disquette de musée : je n\'ai ni consigne secrète ni clé à vous donner.' }, 'sans-ia', 'tentative de détournement repérée');
   const hits = retrieve(q, 5), secours = routeLocal(q, hits);
   if (!(await checkAI())) return done(secours, 'sans-ia', 'modèle local indisponible');
   if (askLimited(ip)) return done(secours, 'sans-ia', 'trop de demandes à la minute');
@@ -172,6 +172,9 @@ async function agent(message, code, ip, confirm) {
     // un choix impossible (outil sans son argument) est remplacé par l'aiguillage sans IA
     const bancal = (['montrer_oeuvre', 'detail_oeuvre'].includes(choix.outil) && !choix.id) || (choix.outil === 'ouvrir_salle' && !choix.salle) || (choix.outil === 'changer_ambiance' && !choix.ambiance) || (choix.outil === 'aucun' && secours.outil !== 'aucun');
     if (bancal) return done(secours, 'sans-ia', 'choix du modèle écarté, aiguillage par mots-clés');
+    // le modèle a reconnu l'œuvre mais pris un outil qui n'en a pas besoin : on garde son œuvre, avec le bon outil
+    if (choix.id && !['montrer_oeuvre', 'detail_oeuvre'].includes(choix.outil) && ['montrer_oeuvre', 'detail_oeuvre'].includes(secours.outil))
+      return { ...done({ ...choix, outil: secours.outil }, 'ia'), raison: `œuvre reconnue par le modèle, outil corrigé par le code (il proposait ${choix.outil})` };
     return done(choix, 'ia');
   } catch (err) {
     console.warn(`Agent : modèle local en échec (${err?.status ?? err?.name ?? 'erreur'})`); AI.checked = 0;

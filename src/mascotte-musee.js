@@ -88,7 +88,7 @@ export function initMuseumMascot({ world, state, stops, focusTour, setQuality, p
     try { const res = await fetch('./api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, code }), signal: AbortSignal.timeout(80000) }); if (res.ok) r = await res.json(); } catch { r = null; }
     if (!r?.phrase) return { text: 'Le serveur n\'a pas répondu à temps. Réessayez, ou utilisez les boutons du musée.', mood: 'worry' };
     const args = Object.entries(r.arguments || {}).map(([k, v]) => `${k}=${v}`).join(', ');
-    const how = r.mode === 'ia' ? `choisi par le modèle local ${r.modele} en ${(r.duree_ms / 1000).toFixed(1)} s` : `choisi sans IA (${r.raison})`;
+    const how = r.mode === 'ia' ? `choisi par le modèle local ${r.modele} en ${(r.duree_ms / 1000).toFixed(1)} s${r.raison ? ` (${r.raison})` : ''}` : `choisi sans IA (${r.raison})`;
     return { text: r.phrase, mood: r.erreur ? 'worry' : 'happy',
       note: NOMS[r.outil] ? `Outil MCP : ${r.outil}(${args}) · ${how}` : `Aucun outil MCP appelé · ${how}`,
       actions: r.confirmer ? [{ label: 'Oui, lancer le casse-musée', primary: true, run: async () => m.answer(await callAgent({ confirmer: 'lancer_casse_musee' })) }, { label: 'Non, je visite', run: () => {} }] : [] };
