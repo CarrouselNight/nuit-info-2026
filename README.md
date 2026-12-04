@@ -124,6 +124,16 @@ sinon ils sont gardés dans le navigateur, et la page l'indique.
 Le serveur du musée (`server.js`, sans dépendance) expose un serveur MCP sur `/mcp` (transport HTTP, JSON-RPC).
 Une IA peut y consulter le musée et **piloter une visite 3D ouverte dans le navigateur de l'utilisateur**.
 
+### En vrai sur le site : Disquette est un client de ce serveur MCP
+
+Dans le musée 3D, le bouton « bulle » à côté de Disquette ouvre un champ de saisie. On lui écrit en français (« emmène-moi voir la batterie », « mets la nuit », « prends une photo », « c'est quoi le vaccin ARN ? », « on joue ? ») et elle agit :
+
+1. le petit modèle de langue local du serveur (le même que celui du copilote, sans aucune clé) lit la demande et choisit **un outil de ce serveur MCP**, dans un format JSON imposé qui ne lui laisse que des outils et des valeurs existants ;
+2. le serveur appelle cet outil par le même gestionnaire JSON-RPC que `/mcp` ;
+3. le musée ouvert dans le navigateur obéit, et la bulle affiche l'outil appelé, ses arguments, le modèle et le temps mis.
+
+Sécurité : le casse-musée, action sensible, n'est lancé qu'après un clic de confirmation du visiteur (le serveur MCP refuse sans `confirmer = true`) ; une tentative de détournement est refusée sans solliciter le modèle ; si le modèle est absent, trop lent ou rend un choix impossible, un aiguillage par mots-clés choisit l'outil à sa place, et la bulle le dit. Code : `agent()` dans `server.js`, `src/mascotte-musee.js`.
+
 ### Brancher un client MCP
 
 ```bash
@@ -177,6 +187,8 @@ npm install && npm run build && npm start        # site + MCP sur http://localho
 | 4 | Réussite d'une action | Musée : approcher une œuvre (souvenir sauvé) · revenir à l'accueil par la machine · Dédale : battre son record | Félicite, donne le compte, propose l'œuvre manquante la plus proche |
 | 5 | Inactivité | Ne rien toucher pendant 30 secondes | Suggestion adaptée à la section affichée ou à la position dans le musée |
 | 6 | Affichage lent (musée) | Sur une machine où le musée tourne sous 20 images par seconde | Propose de passer en qualité basse en un clic |
+
+**Agent IA (musée 3D).** Le bouton « bulle » permet de lui parler : un petit modèle de langue local, sur notre serveur, choisit un outil du serveur MCP du musée et Disquette exécute (aller devant une œuvre, ouvrir une salle, changer l'ambiance, prendre une photo, expliquer une œuvre, lancer le casse-musée après accord). Le socle du défi n'en dépend pas : sans serveur, tout le reste fonctionne.
 
 **Aide réellement utile.** Correction d'une faute de frappe dans la recherche, sortie d'un filtre vide, téléportation vers l'œuvre non vue la plus proche, guidage d'étape en étape d'un parcours préparé par le copilote (`musee.html?parcours=...`), allègement des graphismes, et dans le Dédale l'explication écrite des effets (commandes inversées, etc.) que le jeu ne signale sinon que par le son.
 

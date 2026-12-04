@@ -54,3 +54,18 @@
 @keyframes mq-pop { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { .mq *, .mq-bubble, .mq-panel { animation: none !important; transition: none !important; } }
 @media (max-width: 560px) { .mq { right: 10px; bottom: 10px; } .mq-avatar { width: 54px; height: 54px; } }
+
+/* parler à Disquette (agent IA) */
+.mq-chat { background: rgba(12, 16, 24, 0.96); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 14px; padding: 10px 12px; width: 320px; max-width: 100%; box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.9); }
+.mq-chat[hidden] { display: none; }
+.mq-chat label { display: block; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #ffd27a; font-weight: 700; margin-bottom: 6px; }
+.mq-chat > div { display: flex; gap: 6px; }
+.mq-chat input { flex: 1; min-width: 0; font: inherit; color: #f3efe7; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 10px; padding: 7px 10px; }
+.mq-chat button { border: 0; border-radius: 10px; padding: 7px 12px; background: #ffd27a; color: #1a1205; font-weight: 600; }
+.mq-chat button:disabled { opacity: 0.5; cursor: wait; }
+.mq-chat .mq-small { min-height: 0; margin: 6px 0 0; }
+.mq-note { margin: 8px 0 0; font-size: 12px; color: #9fb0c6; font-family: ui-monospace, Consolas, monospace; }
+.mq-note:empty { display: none; }
+#mq-talk svg { width: 18px; height: 18px; display: block; margin: auto; }
+#mq-talk[hidden] { display: none; }
+.mq.min .mq-chat { display: none; }

@@ -167,6 +167,17 @@ export function initExtras(w) {
       default: break;
     }
   }
+  // Disquette (agent IA) a besoin du même canal : elle l'ouvre discrètement, avec son propre code
+  let agentCode = null, agentEs = null;
+  w.pilot = { async ensure() {
+    if (agentEs && agentEs.readyState === 1) return agentCode;
+    try { const r = await fetch('./api/visite/ping'); if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error(); } catch { return null; }
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    agentCode = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => abc[b % abc.length]).join('');
+    agentEs?.close(); agentEs = new EventSource(`./api/visite/events?code=${agentCode}`);
+    agentEs.onmessage = (e) => { try { run(JSON.parse(e.data)); } catch { /* message illisible : ignoré */ } };
+    return new Promise((ok) => { const t = setTimeout(() => ok(null), 5000); agentEs.onopen = () => { clearTimeout(t); ok(agentCode); }; });
+  } };
   bPilot.addEventListener('click', async () => {
     if (es) { es.close(); es = null; bPilot.setAttribute('aria-pressed', 'false'); bPilot.textContent = 'Pilotage IA'; return; }
     try { const r = await fetch('./api/visite/ping'); if (!r.ok) throw new Error(); }

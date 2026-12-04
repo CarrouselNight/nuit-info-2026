@@ -61,6 +61,7 @@ export function initMascotte({ page }) {
     <div class="mq-bubble" id="mq-bubble" hidden>
       <p class="mq-who">Disquette</p>
       <p class="mq-text" id="mq-text" role="status" aria-live="polite"></p>
+      <p class="mq-note" id="mq-note"></p>
       <div class="mq-actions" id="mq-actions"></div>
       <button class="mq-x" id="mq-close" aria-label="Fermer la bulle">×</button>
     </div>
@@ -79,7 +80,13 @@ export function initMascotte({ page }) {
         <button id="mq-reset">Revoir les conseils</button>
       </div>
     </div>
+    <form class="mq-chat" id="mq-chat" hidden>
+      <label for="mq-q">Demandez quelque chose à Disquette</label>
+      <div><input id="mq-q" type="text" maxlength="200" autocomplete="off"><button type="submit" id="mq-send">Envoyer</button></div>
+      <p class="mq-small" id="mq-chat-hint"></p>
+    </form>
     <div class="mq-row">
+      <button class="mq-gear" id="mq-talk" hidden aria-expanded="false" aria-controls="mq-chat" aria-label="Parler à Disquette (agent IA)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
       <button class="mq-gear" id="mq-gear" aria-expanded="false" aria-controls="mq-panel" aria-label="Réglages de Disquette">⚙</button>
       <button class="mq-avatar" id="mq-avatar" aria-label="Disquette : demander de l'aide sur cette page">${SVG}</button>
     </div>
@@ -97,10 +104,10 @@ export function initMascotte({ page }) {
     if (!st.son) return;
     try { const AC = window.AudioContext || window.webkitAudioContext, ac = blip.ac || (blip.ac = new AC()), o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.05, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.18); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.2); } catch { /* pas de son : le texte suffit */ }
   }
-  function close() { clearTimeout(hideTimer); bubble.hidden = true; current = null; root.dataset.mood = st.level === 0 && !st.clippy ? 'sleep' : 'idle'; }
-  function show(text, { actions = [], mood = 'talk', sticky = false } = {}) {
+  function close() { if (thinking) return; clearTimeout(hideTimer); bubble.hidden = true; current = null; root.dataset.mood = st.level === 0 && !st.clippy ? 'sleep' : 'idle'; }
+  function show(text, { actions = [], mood = 'talk', sticky = false, note = '' } = {}) {
     clearTimeout(hideTimer);
-    $('mq-text').textContent = text;
+    $('mq-text').textContent = text; $('mq-note').textContent = note;
     const box = $('mq-actions'); box.textContent = '';
     for (const a of actions) {
       const b = document.createElement('button'); b.textContent = a.label; if (a.primary) b.className = 'mq-primary';
@@ -162,6 +169,24 @@ export function initMascotte({ page }) {
   root.addEventListener('keydown', (e) => { if (e.target.matches('input')) e.stopPropagation(); if (e.key === 'Escape') { if (!panel.hidden) { panel.hidden = true; $('mq-gear').setAttribute('aria-expanded', 'false'); $('mq-gear').focus(); } else if (!bubble.hidden) { close(); avatar.focus(); } e.stopPropagation(); } });
   addEventListener('keydown', (e) => { if (e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'm') { e.preventDefault(); minimize(!st.min); } });
 
+  // ───────────── Agent : on parle à Disquette, elle agit ─────────────
+  let agentFn = null, thinking = false;
+  const chat = $('mq-chat'), talk = $('mq-talk');
+  const openChat = (on) => { chat.hidden = !on; talk.setAttribute('aria-expanded', String(on)); if (on) { panel.hidden = true; $('mq-gear').setAttribute('aria-expanded', 'false'); $('mq-q').focus(); } };
+  talk.addEventListener('click', () => openChat(chat.hidden));
+  chat.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = $('mq-q').value.trim();
+    if (!text || thinking || !agentFn) return;
+    thinking = true; $('mq-send').disabled = true; $('mq-q').value = '';
+    lastSpoke = performance.now(); current = { prio: 9 };
+    show('Je réfléchis avec mon petit cerveau local… Cela peut prendre jusqu\'à une minute.', { mood: 'think', sticky: true, note: `Votre demande : « ${text} »` });
+    let r; try { r = await agentFn(text); } catch { r = null; }
+    thinking = false; $('mq-send').disabled = false;
+    lastSpoke = performance.now(); current = { prio: 3 };
+    show(r?.text || 'Je n\'ai pas réussi à traiter cette demande.', { mood: r?.mood || 'worry', sticky: true, actions: r?.actions || [], note: r?.note || '' });
+  });
+
   // ───────────── Inactivité ─────────────
   const active = () => { lastActivity = performance.now(); idleFired = false; };
   for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart']) addEventListener(ev, active, { passive: true, capture: true });
@@ -183,6 +208,10 @@ export function initMascotte({ page }) {
     setHelp(fn) { helpFn = fn; },
     /** fonction appelée après 30 s sans activité */
     setIdle(fn) { idleFn = fn; },
+    /** rend Disquette interrogeable : fn(texte) retourne { text, note, actions, mood } */
+    setAgent(fn, { placeholder = '', hint = '' } = {}) { agentFn = fn; talk.hidden = false; $('mq-q').placeholder = placeholder; $('mq-chat-hint').textContent = hint; },
+    /** affiche une réponse d'agent hors du champ de saisie (par exemple après une confirmation) */
+    answer(r) { lastSpoke = performance.now(); current = { prio: 3 }; show(r.text, { mood: r.mood || 'happy', sticky: true, actions: r.actions || [], note: r.note || '' }); },
     /** masque Disquette pendant un jeu ou une cinématique, sans toucher aux réglages */
     hide(on) { if (hidden === on) return; hidden = on; root.classList.toggle('away', on); if (on) close(); },
     level: () => (st.clippy ? 4 : st.level),

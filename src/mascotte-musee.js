@@ -79,6 +79,22 @@ export function initMuseumMascot({ world, state, stops, focusTour, setQuality, p
     return o ? { text: `Un doute sur la suite ? Il reste ${left} souvenir${left > 1 ? 's' : ''} à sauver. Le plus proche : « ${o.name} ».`, actions: [goNearest, tour] }
       : { text: 'Tout est sauvegardé. La machine à remonter le temps, au fond de la galerie, vous ramène en 2026.', actions: [{ label: 'Aller à la machine', primary: true, run: () => focusTour(stops.length - 1) }] };
   });
+  // ── Disquette, agent IA : le petit modèle local du serveur choisit un outil du serveur MCP du musée, et le musée obéit
+  const NOMS = { montrer_oeuvre: 'montrer_oeuvre', detail_oeuvre: 'detail_oeuvre', ouvrir_salle: 'ouvrir_salle', changer_ambiance: 'changer_ambiance', prendre_photo: 'prendre_photo', lancer_casse_musee: 'lancer_casse_musee', lister_oeuvres: 'lister_oeuvres' };
+  async function callAgent(body) {
+    const code = await world.pilot?.ensure();
+    if (!code) return { text: 'Mon cerveau d\'agent tourne sur le serveur du musée, et il ne répond pas ici. Je garde mes conseils habituels.', mood: 'worry' };
+    let r = null;
+    try { const res = await fetch('./api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, code }), signal: AbortSignal.timeout(80000) }); if (res.ok) r = await res.json(); } catch { r = null; }
+    if (!r?.phrase) return { text: 'Le serveur n\'a pas répondu à temps. Réessayez, ou utilisez les boutons du musée.', mood: 'worry' };
+    const args = Object.entries(r.arguments || {}).map(([k, v]) => `${k}=${v}`).join(', ');
+    const how = r.mode === 'ia' ? `choisi par le modèle local ${r.modele} en ${(r.duree_ms / 1000).toFixed(1)} s` : `choisi sans IA (${r.raison})`;
+    return { text: r.phrase, mood: r.erreur ? 'worry' : 'happy',
+      note: NOMS[r.outil] ? `Outil MCP : ${r.outil}(${args}) · ${how}` : `Aucun outil MCP appelé · ${how}`,
+      actions: r.confirmer ? [{ label: 'Oui, lancer le casse-musée', primary: true, run: async () => m.answer(await callAgent({ confirmer: 'lancer_casse_musee' })) }, { label: 'Non, je visite', run: () => {} }] : [] };
+  }
+  m.setAgent((text) => callAgent({ message: text }), { placeholder: 'emmène-moi voir la batterie', hint: 'Exemples : « emmène-moi voir la batterie », « mets la nuit », « prends une photo », « c\'est quoi le vaccin ARN ? », « on joue ? ». Je passe par le serveur MCP du musée.' });
+
   // aide à la demande
   m.setHelp(() => ({ text: 'Clic sur le sol : avancer. Glisser : regarder. Z Q S D ou flèches : marcher. Espace : sauter. Le bouton « Œuvres » ouvre une liste utilisable au clavier. Les portes des salles ont un bouton lumineux.', actions: [goNearest, tour, openList] }));
   return m;
