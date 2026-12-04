@@ -1,8 +1,10 @@
-// Le renard : Espace le fait venir. Il fait d'abord le tour de l'écran en marchant sur les bords (murs et plafond compris),
-// puis il joue avec le visiteur : il chasse la souris — le pointeur — et lui bondit dessus comme un renard qui mulote,
-// saute à chaque Espace (salto tous les trois sauts), aime les caresses (clic), s'assoit puis s'endort si on l'oublie,
-// et s'en va après deux clics rapides. Pendant les jeux où Espace sert à autre chose (vol, combat, casse-musée, casse-site),
-// il ne vient pas, et s'il est déjà là, il s'éclipse jusqu'à la fin de la partie.
+// Le renard : la touche % le fait venir. Il fait d'abord le tour de l'écran en marchant sur les bords (murs et plafond
+// compris), puis il joue avec le visiteur : il chasse la souris — le pointeur — et lui bondit dessus comme un renard qui
+// mulote, saute à chaque % (salto tous les trois sauts), aime les caresses (clic), s'assoit puis s'endort si on l'oublie,
+// et s'en va après deux clics rapides. % n'est utilisé par rien d'autre sur le site (Espace, flèches, ZQSD, 2006, Konami,
+// Alt+M restent libres). Pendant les jeux (vol, combat, casse-musée, casse-site), il ne vient pas, et s'il est déjà là,
+// il s'éclipse jusqu'à la fin de la partie. Il ne gêne jamais l'interface : pas de bond sur un bouton, et s'il en cache un,
+// le clic passe au travers.
 // Dessin vectoriel et sons synthétisés : aucun fichier à charger.
 
 const BUSY = ['flying', 'playing', 'battling', 'smashing'];
@@ -10,6 +12,8 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const busy = () => BUSY.some((c) => document.body.classList.contains(c));
+// éléments de l'interface que le renard ne doit jamais bloquer (Disquette, la mascotte, comprise)
+const UI = 'a[href], button, input, select, textarea, label, summary, [role="button"], [contenteditable], .mq';
 
 const ORANGE = '#e8742c', DARK = '#b9551b', CREAM = '#f6e7d2', INK = '#24160f';
 const leg = (fill) => `<rect x="-3.2" y="-2" width="6.4" height="26" rx="3.2" fill="${fill}"/><rect x="-3.2" y="13" width="6.4" height="11" rx="3.2" fill="${INK}"/>`;
@@ -51,6 +55,7 @@ const CSS = `
   cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: opacity .3s; }
 #renard svg { display: block; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0,0,0,.28)); }
 #renard.hidden { opacity: 0; pointer-events: none; }
+#renard.traverse { pointer-events: none; cursor: auto; }
 .renard-bulle { position: fixed; left: 0; top: 0; z-index: 61; pointer-events: none; padding: 6px 11px; border-radius: 12px; background: #fff8ee; color: #2a1a10;
   font: 600 14px/1.3 "Segoe UI", system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.25); white-space: nowrap; transition: opacity .25s; }
 .renard-bulle[hidden] { display: none; }
@@ -59,12 +64,14 @@ const CSS = `
 @keyframes renard-monte { from { transform: translate(-50%, 0) scale(.7); opacity: 0; } 15% { opacity: 1; } to { transform: translate(calc(-50% + var(--dx, 0px)), -70px) scale(1.15); opacity: 0; } }
 `;
 
-let fox = null; // créé à la première pression sur Espace
+let fox = null; // créé à la première pression sur %
 
+// % : Maj+ù en AZERTY, Maj+5 en QWERTY ; on lit le caractère (e.key), pas la position de la touche.
+// Ctrl ou Cmd : raccourci du navigateur, ignoré ; AltGr (Ctrl+Alt) accepté pour les claviers qui en ont besoin.
 addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.target.closest?.('input, textarea, select, button, [contenteditable]') || busy()) return;
-  if (!fox) fox = createFox(); else fox.space();
+  if (e.key !== '%' || e.repeat || e.isComposing || e.metaKey || (e.ctrlKey && !e.altKey)) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]') || busy()) return; // on tape du texte, ou on joue
+  if (!fox) fox = createFox(); else fox.appel();
 });
 
 function createFox() {
@@ -97,7 +104,7 @@ function createFox() {
     phase: 0, gait: 0, t: 0, idle: 0, cool: 1.5, lap: 0, hops: 0, blink: 2, wander: null, pause: 0, crouch: 0, pounce: null,
     pose: 'stand', wag: 0, happy: 0, zzz: 0, lastTap: 0, hiddenForGame: false, sayTimer: 0, look: 0,
   };
-  const ptr = { x: innerWidth / 2, y: innerHeight / 2, t: -1e9 };
+  const ptr = { x: innerWidth / 2, y: innerHeight / 2, t: -1e9, ui: false };
   const now = () => performance.now() / 1000;
   const scale = () => (innerWidth < 640 ? 0.8 : 1.25);
   const floorY = () => innerHeight - M;
@@ -116,11 +123,20 @@ function createFox() {
   }
 
   // ───────────── Entrées ─────────────
-  const onMove = (e) => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.t = now(); };
+  // ce que le renard cache à cet endroit
+  function under(x, y) { el.style.pointerEvents = 'none'; const u = document.elementFromPoint(x, y); el.style.pointerEvents = ''; return u; }
+  function overUI(x, y, target) { return !!(target && !el.contains(target) ? target : under(x, y))?.closest?.(UI); }
+  const onMove = (e) => {
+    ptr.x = e.clientX; ptr.y = e.clientY; ptr.t = now(); ptr.ui = overUI(e.clientX, e.clientY, e.target);
+    el.classList.toggle('traverse', ptr.ui); // pointeur sur un bouton : le renard laisse passer le clic
+  };
   addEventListener('pointermove', onMove, { passive: true });
   addEventListener('pointerdown', onMove, { passive: true });
   el.addEventListener('click', (e) => {
     e.stopPropagation();
+    // écran tactile (pas de survol) : un toucher sur le renard posé sur un bouton va au bouton
+    const ui = under(e.clientX, e.clientY)?.closest?.(UI);
+    if (ui) { ui.focus?.(); ui.click(); return; }
     const t = now();
     if (t - S.lastTap < 0.35) { leave(); return; }  // deux clics rapides : il s'en va
     S.lastTap = t;
@@ -141,7 +157,7 @@ function createFox() {
     S.idle = 0; S.happy = 2.5; burst('♥', 3); yip(2);
     if (grounded() && !reduced) hop(420);
   }
-  function space() {
+  function appel() {
     if (S.mode === 'leave' || S.hiddenForGame) return;
     S.idle = 0;
     if (wake()) return;
@@ -153,7 +169,7 @@ function createFox() {
   }
   function leave() {
     if (S.mode === 'leave') return;
-    say(pick(['À plus ! Espace pour me rappeler.', 'Je file ! Espace si je te manque.']), 2.2);
+    say(pick(['À plus ! % pour me rappeler.', 'Je file ! % si je te manque.']), 2.2);
     S.angle = S.targetAngle = 0; S.spin = 0;
     if (S.mode !== 'play' && S.mode !== 'sit' && S.mode !== 'sleep') { S.y = floorY(); S.vy = 0; }
     S.mode = 'leave'; S.dir = S.x < innerWidth / 2 ? -1 : 1;
@@ -227,7 +243,8 @@ function createFox() {
     if (active && !reduced) {
       // la chasse : le pointeur est une souris
       const tx = clamp(ptr.x, 40, W - 40), dx = ptr.x - S.x, dist = Math.hypot(dx, ptr.y - (fy - 40));
-      if (S.cool <= 0 && Math.abs(dx) < 330 && dist > 50 && dist < 520) { S.mode = 'crouch'; S.crouch = 0.75; S.dir = Math.sign(dx) || S.dir; return; }
+      // jamais de bond sur l'interface : le visiteur vise un bouton, pas une souris
+      if (S.cool <= 0 && !ptr.ui && Math.abs(dx) < 330 && dist > 50 && dist < 520) { S.mode = 'crouch'; S.crouch = 0.75; S.dir = Math.sign(dx) || S.dir; return; }
       if (Math.abs(dx) > 150) walkTo(tx - Math.sign(dx) * 120, Math.abs(dx) > 400 ? 300 : 170, dt);
       else { S.gait += (0 - S.gait) * Math.min(1, dt * 8); S.dir = Math.sign(dx) || S.dir; S.pose = S.cool > 0.8 ? 'sniff' : 'stand'; }
       return;
@@ -319,5 +336,5 @@ function createFox() {
   }
   raf = requestAnimationFrame(loop);
   draw(0);
-  return { space };
+  return { appel };
 }
