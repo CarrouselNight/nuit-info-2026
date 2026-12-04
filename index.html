@@ -16,10 +16,12 @@
       <span>MRH <small>2006 — 2046</small></span>
     </a>
     <nav aria-label="Navigation principale">
+      <a href="#copilote">Copilote</a>
       <a href="#recit">Le récit</a>
       <a href="#inventions">Inventions</a>
       <a href="#salles">Salles</a>
       <a href="#jeux">Jeux</a>
+      <a href="#defis">Défis</a>
     </nav>
     <button class="btn btn-gold btn-small" data-visit>Commencer la visite</button>
   </header>
@@ -39,6 +41,7 @@
             <span>Commencer la visite</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
+          <a class="btn btn-ghost btn-big" href="#copilote">Demander au copilote</a>
           <a class="btn btn-ghost btn-big" href="./dedale.html">Jouer au Dédale</a>
         </div>
         <ul class="stats" aria-label="Le musée en chiffres">
@@ -47,6 +50,9 @@
           <li><strong>40</strong><span>ans d'histoire</span></li>
           <li><strong>3</strong><span>jeux cachés</span></li>
         </ul>
+        <p class="jury-strip"><span>Jury, les cinq défis en un clic :</span>
+          <a href="#defi-casse">Casse-site</a><a href="#defi-copilote">Copilote Responsable</a><a href="#defi-dedale">Dédale</a><a href="#defi-mascotte">Mascotte d'antan</a><a href="#defi-mcp">IA qu'à demander</a>
+        </p>
       </div>
       <a class="scroll-cue" href="#recit" aria-label="Descendre vers le récit"><span></span></a>
     </section>
@@ -56,6 +62,32 @@
       <p class="kicker">De retour en 2026</p>
       <h2 id="retour-title"></h2>
       <p id="retour-text"></p>
+    </section>
+
+    <!-- ───── Copilote ───── -->
+    <section class="section" id="copilote" aria-labelledby="copilote-title">
+      <header class="section-head">
+        <p class="kicker">Copilote IA</p>
+        <h2 id="copilote-title">Le Conservateur prépare votre visite</h2>
+        <p class="section-lead">Ce musée mélange des inventions réelles et des souvenirs du futur, et on n'a pas toujours le temps de tout voir. Le Conservateur fait deux choses : il compose un parcours selon votre temps et vos goûts, et il vous dit si une invention existe vraiment. Il ne s'appuie que sur les cartels du musée, cite ses sources et dit quand il ne sait pas.</p>
+      </header>
+      <div class="copi reveal">
+        <form id="copi-form" class="copi-form" novalidate>
+          <label for="copi-q">Votre question au Conservateur</label>
+          <div class="copi-line">
+            <input id="copi-q" name="q" type="text" maxlength="300" autocomplete="off" placeholder="Ex. : J'ai 10 minutes et j'aime l'espace, que voir ?" aria-describedby="copi-hint copi-error">
+            <button class="btn btn-gold" type="submit" id="copi-send">Demander</button>
+          </div>
+          <p id="copi-error" class="copi-error" role="alert"></p>
+          <p id="copi-hint" class="copi-hint">300 caractères au plus · une question = un seul appel à l'IA · aucune donnée personnelle n'est demandée ni conservée. <a href="./copilote.html">Comment marche notre copilote ?</a></p>
+        </form>
+        <div class="copi-examples">
+          <p id="copi-ex-title">Trois requêtes à tester (la troisième est un piège) :</p>
+          <div class="chips" id="copi-examples" role="group" aria-labelledby="copi-ex-title"></div>
+        </div>
+        <p class="copi-status" id="copi-status" role="status" aria-live="polite"></p>
+        <section class="copi-answer" id="copi-answer" hidden aria-label="Réponse du Conservateur" aria-live="polite"></section>
+      </div>
     </section>
 
     <!-- ───── Récit ───── -->
@@ -90,6 +122,10 @@
         <h2>Toutes les inventions exposées</h2>
         <p class="section-lead">Chaque pièce est modélisée en 3D et se visite dans le musée. Filtrez par salle ou par époque.</p>
       </header>
+      <div class="search">
+        <label for="search">Rechercher une invention</label>
+        <input id="search" type="search" autocomplete="off" placeholder="batterie, vaccin, Mars…">
+      </div>
       <div class="filters" role="group" aria-label="Filtrer les inventions">
         <div class="chips" id="chips-room"></div>
         <div class="chips" id="chips-kind">
@@ -145,6 +181,47 @@
             <p>Un labyrinthe en 2D où chaque porte peut tout changer : points, commandes inversées, téléportation… Tirez dans les murs pour ouvrir des raccourcis et grimpez au classement.</p>
             <a class="btn btn-gold" href="./dedale.html">Jouer au Dédale</a>
           </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ───── Défis : le guide du jury ───── -->
+    <section class="section" id="defis">
+      <header class="section-head">
+        <p class="kicker">Pour le jury</p>
+        <h2>Les cinq défis, et comment les tester</h2>
+        <p class="section-lead">Chaque défi est intégré au musée. Voici où il se trouve et le scénario le plus court pour le vérifier. Le détail est dans le README du dépôt.</p>
+      </header>
+      <div class="defis">
+        <article class="defi reveal" id="defi-casse">
+          <p class="defi-tag">Casse-site</p>
+          <h3>Deux casse-briques : la page et le musée</h3>
+          <ol><li>« Casser cette page » démolit ce site, brique par brique, puis le répare.</li><li>Dans le musée 3D, bouton « Casse-musée » : les œuvres sont les briques, en vue à la première personne.</li></ol>
+          <div class="defi-go"><button class="btn btn-gold" data-smash>Casser cette page</button><a class="btn btn-ghost" href="./musee.html">Musée 3D</a></div>
+        </article>
+        <article class="defi reveal" id="defi-copilote">
+          <p class="defi-tag">Copilote Responsable</p>
+          <h3>Le Conservateur</h3>
+          <ol><li>Posez les trois requêtes proposées, dont la requête piège.</li><li>Lisez la source, le niveau de confiance et le mode (IA ou sans IA) sous chaque réponse.</li><li>La page de documentation décrit modèle, données envoyées, appels et limites.</li></ol>
+          <div class="defi-go"><a class="btn btn-gold" href="#copilote">Essayer le copilote</a><a class="btn btn-ghost" href="./copilote.html">Comment marche notre copilote ?</a></div>
+        </article>
+        <article class="defi reveal" id="defi-dedale">
+          <p class="defi-tag">Dédale emagresal of ze night</p>
+          <h3>Le Dédale du Temps</h3>
+          <ol><li>Saisissez un pseudo et lancez une partie : chaque porte change les règles.</li><li>Tirez dans les murs fissurés pour ouvrir des raccourcis.</li><li>Bouton « Aide » : commandes, effets et séquences cachées. Quatre classements.</li></ol>
+          <div class="defi-go"><a class="btn btn-gold" href="./dedale.html">Jouer au Dédale</a></div>
+        </article>
+        <article class="defi reveal" id="defi-mascotte">
+          <p class="defi-tag">Faire revenir une mascotte d'antan</p>
+          <h3>Disquette, en bas à droite</h3>
+          <ol><li>Cherchez « baterie » dans le catalogue : elle corrige la faute.</li><li>Ne touchez à rien pendant 30 secondes : elle propose la suite.</li><li>Roue crantée : curseur discrète ↔ bavarde, mode Clippy, réduire (Alt + M). Rechargez : le réglage est gardé.</li></ol>
+          <div class="defi-go"><button class="btn btn-gold" data-mascotte>Appeler Disquette</button><a class="btn btn-ghost" href="#inventions">Aller au catalogue</a></div>
+        </article>
+        <article class="defi reveal" id="defi-mcp">
+          <p class="defi-tag">IA qu'à demander</p>
+          <h3>Le serveur MCP du musée</h3>
+          <ol><li>Neuf outils : lister et lire les œuvres, le classement, et piloter une visite ouverte dans un navigateur.</li><li>Dans le musée, « Pilotage IA » affiche un code à donner à l'assistant.</li><li>Point d'entrée : <code>/mcp</code> sur ce serveur. Branchement expliqué dans le README.</li></ol>
+          <div class="defi-go"><a class="btn btn-gold" href="./musee.html">Ouvrir le musée</a><a class="btn btn-ghost" href="https://github.com/Azterny/nuit-info-2026#readme" rel="noopener">README du dépôt</a></div>
         </article>
       </div>
     </section>

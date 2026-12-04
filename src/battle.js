@@ -536,20 +536,20 @@ export function initBattle(w) {
   $('b-leave').addEventListener('click', end); $('b-quit').addEventListener('click', end);
   $('b-retry').addEventListener('click', () => { const again = boss?.g.visible; end(); start(again); });
 
-  // seconde borne, rouge, à côté de l'embarquement
-  const BX = 3.1, BZ = 8.6, add = (m, x, y, z) => { m.position.set(x, y, z); scene.add(m); return m; };
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 1.0, 14), M.metal), BX, 0.5, BZ);
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.07, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a2a).multiplyScalar(2.4) })), BX, 1.04, BZ);
-  obstacles.push({ x: BX, z: BZ, r: 0.22 });
-  wallText(1.5, 0.42, (ctx, cw, ch) => {
-    ctx.fillStyle = 'rgba(20,8,8,0.92)'; ctx.beginPath(); ctx.roundRect(0, 0, cw, ch, 18); ctx.fill();
-    ctx.textAlign = 'center'; ctx.fillStyle = '#ff6a5a'; ctx.font = `600 ${ch * 0.26}px ${SANS}`; ctx.fillText('MISSION', cw / 2, ch * 0.4);
-    ctx.fillStyle = '#f4efe6'; ctx.font = `400 ${ch * 0.3}px ${SERIF}`; ctx.fillText('Défendre le musée', cw / 2, ch * 0.8);
-  }, BX + 0.55, 1.5, BZ, 0);
-  const proxy = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 0.9)); proxy.position.set(BX, 0.9, BZ); proxy.visible = false; proxy.userData.action = 'battle'; proxies.push(proxy); scene.add(proxy);
-  w.actions.battle = () => start(false);
+  // La mission n'est annoncée nulle part : trois petits boutons sans étiquette, au pied du grand panneau du fond.
+  // Il faut les allumer tous les trois pour que le vaisseau se décroche. Presque un œuf de Pâques.
+  const EX = 4.55, EY = 1.18, EZ = -21.89, lit = [false, false, false], caps = [];
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.02), M.metal); plate.position.set(EX, EY, EZ - 0.005); scene.add(plate);
+  wallText(0.4, 0.035, (ctx, cw, ch) => { ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(244,239,230,0.55)'; ctx.font = `600 ${ch * 0.8}px ${SANS}`; ctx.fillText('H A N G A R  ·  N E  P A S  T O U C H E R', cw / 2, ch * 0.8); }, EX, EY - 0.115, EZ + 0.012, 0);
+  for (let i = 0; i < 3; i++) {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.03, 18), new THREE.MeshBasicMaterial({ color: 0x4a1512 }));
+    cap.rotation.x = Math.PI / 2; cap.position.set(EX + (i - 1) * 0.12, EY, EZ + 0.02); cap.userData.noAO = true; scene.add(cap); caps.push(cap);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.12)); hit.position.copy(cap.position); hit.visible = false; hit.userData.action = `hangar-${i}`; proxies.push(hit); scene.add(hit);
+    w.actions[`hangar-${i}`] = () => {
+      if (b) return;
+      lit[i] = !lit[i]; cap.material.color.set(lit[i] ? 0xff3a2a : 0x4a1512).multiplyScalar(lit[i] ? 2.4 : 1); cap.position.z = EZ + (lit[i] ? 0.012 : 0.02);
+      if (lit.every(Boolean)) setTimeout(() => { lit.fill(false); caps.forEach((c) => { c.material.color.set(0x4a1512); c.position.z = EZ + 0.02; }); start(false); }, 700);
+    };
+  }
   w.startBattle = start; w.battleState = () => b; w.bossState = () => boss;
-  const li = document.createElement('li'), btn = document.createElement('button');
-  btn.innerHTML = '<span class="y" style="color:#ff6a5a">✦</span><span>Défendre le musée <small>· combat spatial et boss</small></span>';
-  btn.addEventListener('click', () => start(false)); li.append(btn); $('place-list').append(li);
 }

@@ -1,0 +1,56 @@
+/* Disquette, la mascotte du musée (commune aux trois pages) */
+.mq { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; font: 15px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; color: #f3efe7; pointer-events: none; max-width: min(360px, calc(100vw - 36px)); }
+.mq > * { pointer-events: auto; }
+.mq.away { display: none; }
+.mq button { font: inherit; cursor: pointer; }
+.mq :focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }
+
+.mq-row { display: flex; align-items: flex-end; gap: 6px; }
+.mq-avatar { width: 68px; height: 68px; padding: 0; border: 0; background: none; border-radius: 14px; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55)); animation: mq-bob 3.6s ease-in-out infinite; }
+.mq-avatar svg, .mq-tab svg { width: 100%; height: 100%; display: block; }
+.mq-gear { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(12, 16, 24, 0.9); color: #f3efe7; font-size: 17px; line-height: 1; }
+.mq-gear:hover { background: #1b2433; }
+
+.mq-body { fill: #2f6fd6; stroke: #0d2a5e; stroke-width: 2; }
+.mq-shutter { fill: #c9d2de; } .mq-slot { fill: #2f6fd6; }
+.mq-label { fill: #fbf6ea; stroke: #0d2a5e; stroke-width: 1.5; }
+.mq-eye { fill: #0d1b33; transform-origin: center; transform-box: fill-box; animation: mq-blink 5s infinite; }
+.mq-mouth { fill: none; stroke: #0d1b33; stroke-width: 2.4; stroke-linecap: round; }
+.mq-zz { fill: none; stroke: #ffd27a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.mq[data-mood="talk"] .mq-mouth { animation: mq-talk 0.5s ease-in-out 6; }
+.mq[data-mood="happy"] .mq-eye { ry: 1.2px; } .mq[data-mood="happy"] .mq-avatar { animation: mq-hop 0.5s ease-out 2; }
+.mq[data-mood="worry"] .mq-mouth { d: path("M26 50q6 -5 12 0"); } .mq[data-mood="worry"] .mq-body { fill: #d6692f; }
+.mq[data-mood="think"] .mq-eye { transform: translateY(-1.5px); }
+.mq[data-mood="sleep"] .mq-eye { ry: 0.8px; animation: none; } .mq[data-mood="sleep"] .mq-zz { opacity: 1; } .mq[data-mood="sleep"] .mq-avatar { animation: none; opacity: 0.8; }
+.mq.clippy .mq-avatar { animation: mq-hop 0.7s ease-in-out infinite; } .mq.clippy .mq-body { fill: #c8329a; }
+
+.mq-bubble, .mq-panel { position: relative; background: rgba(12, 16, 24, 0.96); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 16px 16px 4px 16px; padding: 12px 34px 12px 14px; box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.9); animation: mq-pop 0.22s ease-out; }
+.mq-panel { padding-right: 14px; width: 300px; max-width: 100%; }
+.mq-who { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #ffd27a; font-weight: 700; }
+.mq-text { margin: 0; white-space: pre-line; }
+.mq-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.mq-actions:empty { display: none; }
+.mq-actions button { border: 1px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.06); color: inherit; border-radius: 999px; padding: 6px 12px; font-size: 14px; }
+.mq-actions button:hover { background: rgba(255, 255, 255, 0.16); }
+.mq-actions .mq-primary { background: #ffd27a; border-color: #ffd27a; color: #1a1205; font-weight: 600; }
+.mq-x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: none; color: #c4cad4; font-size: 20px; line-height: 1; }
+.mq-x:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.mq-range { display: block; margin-top: 2px; }
+.mq input[type="range"] { width: 100%; accent-color: #ffd27a; margin: 6px 0 0; }
+.mq-ends { display: flex; justify-content: space-between; margin: 0; font-size: 12px; color: #a4abb8; }
+.mq-small { margin: 6px 0 8px; font-size: 13px; color: #c4cad4; min-height: 3.6em; }
+.mq-check { display: block; margin: 6px 0; font-size: 14px; } .mq-check small { color: #a4abb8; }
+.mq kbd { font: 600 11px ui-monospace, Consolas, monospace; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 4px; padding: 0 4px; }
+
+.mq-tab { display: flex; align-items: center; gap: 6px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(12, 16, 24, 0.9); color: #f3efe7; border-radius: 999px; padding: 4px 12px 4px 6px; font-size: 13px; }
+.mq-tab svg { width: 22px; height: 22px; }
+.mq-tab[hidden], .mq-bubble[hidden], .mq-panel[hidden] { display: none; }
+.mq.min .mq-row, .mq.min .mq-bubble, .mq.min .mq-panel { display: none; }
+
+@keyframes mq-bob { 50% { transform: translateY(-4px) rotate(-2deg); } }
+@keyframes mq-hop { 30% { transform: translateY(-10px) rotate(4deg); } 60% { transform: translateY(0) rotate(-3deg); } }
+@keyframes mq-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes mq-talk { 50% { d: path("M26 46q6 9 12 0"); } }
+@keyframes mq-pop { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .mq *, .mq-bubble, .mq-panel { animation: none !important; transition: none !important; } }
+@media (max-width: 560px) { .mq { right: 10px; bottom: 10px; } .mq-avatar { width: 54px; height: 54px; } }

@@ -110,6 +110,7 @@ export function startCasseSite() {
     document.querySelectorAll('.smashed').forEach((el) => el.classList.remove('smashed'));
     root.style.overflow = prevOverflow; root.style.scrollBehavior = prevBehavior; wrap.remove();
     document.body.classList.remove('smashing');
+    dispatchEvent(new CustomEvent('mrh:casse-fini')); // la mascotte revient
     document.getElementById('btn-smash')?.focus();
   }
   function onKey(e) {

@@ -17,6 +17,7 @@ import { initExtras } from './extras.js';
 import { initDepths } from './depths.js';
 import { initFlight } from './flight.js';
 import { initMaquette } from './maquette.js';
+import { initMuseumMascot } from './mascotte-musee.js';
 import { initBattle } from './battle.js';
 
 const world = {}; // tout ce que le mini-jeu a besoin de connaître du musée
@@ -1091,6 +1092,7 @@ async function init() {
     setTimeout(() => $('loader').remove(), 1200);
   }
   window.__museum = { scene, camera, renderer, state, stops, focusStop, focusTour, setQuality, world };
+  world.mascot = initMuseumMascot({ world, state, stops, focusTour, setQuality, params }); // Disquette, la mascotte
   renderer.setAnimationLoop(frame);
 }
 

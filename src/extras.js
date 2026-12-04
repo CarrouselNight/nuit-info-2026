@@ -112,7 +112,7 @@ export function initExtras(w) {
     seen.add(it.id); store.set('mrh-seen', [...seen]);
     if (it.ghost) ghost(it, false);
     refresh();
-    if (!quiet) { beep([784, 1047, 1319], 0.07, 'triangle', 0.05); $('mem-count').classList.remove('pulse'); requestAnimationFrame(() => $('mem-count').classList.add('pulse')); }
+    if (!quiet) { w.onMemory?.(Math.min(seen.size, total), total); beep([784, 1047, 1319], 0.07, 'triangle', 0.05); $('mem-count').classList.remove('pulse'); requestAnimationFrame(() => $('mem-count').classList.add('pulse')); }
     if (seen.size >= total) w.say?.('Néo, robot guide', 'Tous les souvenirs sont sauvés. Entrez dans la machine à remonter le temps pour rentrer en 2026.');
   }
   w.memory = {

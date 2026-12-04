@@ -222,3 +222,73 @@ body.smashing .card:hover { transform: none; box-shadow: none; }
 .game-art-smash i:nth-child(2) { transform: rotate(14deg) translateY(10px); opacity: 0.55; border-color: var(--gold); }
 .game-art-smash b { position: absolute; left: 62%; top: 58%; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px #fff; }
 @media (prefers-reduced-motion: reduce) { .smashed { opacity: 0; } }
+
+/* ───── Bandeau du jury, copilote, recherche, défis ───── */
+.jury-strip { margin: 26px auto 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; font-size: 14px; color: var(--muted); }
+.jury-strip span { width: 100%; text-align: center; }
+.jury-strip a { text-decoration: none; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(214, 176, 106, 0.5); color: var(--gold); background: rgba(214, 176, 106, 0.08); }
+.jury-strip a:hover { background: rgba(214, 176, 106, 0.22); color: #fff; }
+
+.copi { max-width: 880px; margin: 0 auto; padding: 26px; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.copi-form label { display: block; font-weight: 600; margin-bottom: 8px; }
+.copi-line { display: flex; gap: 10px; flex-wrap: wrap; }
+.copi-line input, .search input { flex: 1 1 260px; min-width: 0; font: 17px var(--sans); color: var(--ink); background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 14px; padding: 12px 16px; }
+.copi-line input::placeholder, .search input::placeholder { color: #8d95a3; }
+.copi-line input[aria-invalid="true"] { border-color: #ff8a7a; }
+.copi-hint { font-size: 14px; color: var(--muted); margin-top: 8px; }
+.copi-hint a, .copi-limits a { color: var(--cyan); }
+.copi-error { color: #ffb1a6; font-size: 15px; min-height: 0; margin-top: 6px; }
+.copi-error:empty { display: none; }
+.copi-examples { margin-top: 18px; }
+.copi-examples > p { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+.copi-examples .chip { text-align: left; }
+.copi-examples .chip small { color: var(--gold); font-weight: 600; }
+.chip-trap { border-style: dashed; }
+.copi-status { margin-top: 16px; font-size: 14px; color: var(--muted); min-height: 1.4em; }
+.copi-answer { margin-top: 10px; padding: 18px 20px; border-radius: 16px; background: rgba(0, 0, 0, 0.32); border: 1px solid var(--line); }
+.copi-answer[hidden] { display: none; }
+.copi-asked { color: var(--muted); font-style: italic; margin-bottom: 10px; }
+.copi-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.badge { font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); }
+.badge-ia { background: rgba(53, 220, 255, 0.15); border-color: var(--cyan); color: #bff3ff; }
+.badge-local { background: rgba(214, 176, 106, 0.16); border-color: var(--gold); color: #f3dcae; }
+.badge-haute { border-color: #6fe08a; color: #b9f3c6; } .badge-moyenne { border-color: #ffd27a; color: #ffe6b3; }
+.badge-faible, .badge-hors-sujet { border-color: #ff9c8f; color: #ffc9c1; }
+.badge-calls { color: var(--muted); }
+.copi-text { white-space: pre-line; font-size: 17px; }
+.copi-note, .copi-limits { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.copi-sub { margin-top: 16px; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
+.copi-sources { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.copi-source { width: 100%; text-align: left; font: 15px var(--sans); color: var(--ink); background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+.copi-source:hover { background: rgba(255, 255, 255, 0.12); }
+.is-real { color: #8fe7a2; } .is-future { color: #f0cf8f; }
+.copi-go { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+
+.search { max-width: 520px; margin: 0 auto 18px; display: grid; gap: 6px; }
+.search label { font-size: 14px; color: var(--muted); }
+.card.flash { outline: 3px solid var(--gold); outline-offset: 4px; }
+.card:focus { outline: none; }
+
+.defis { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+.defi { padding: 22px; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; scroll-margin-top: 96px; }
+.defi:target { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(214, 176, 106, 0.35); }
+.defi-tag { font-size: 12.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
+.defi h3 { font-size: 24px; }
+.defi ol { margin: 0; padding-left: 20px; color: #d5dae3; font-size: 15.5px; display: grid; gap: 6px; flex: 1; }
+.defi code { background: rgba(255, 255, 255, 0.1); padding: 1px 6px; border-radius: 6px; }
+.defi-go { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.defi-go .btn { padding: 9px 16px; font-size: 14.5px; }
+
+/* page « Comment marche notre copilote ? » */
+.doc { max-width: 860px; margin: 0 auto; padding: 120px 22px 80px; }
+.doc h1 { font-size: clamp(34px, 5vw, 54px); margin-bottom: 14px; }
+.doc h2 { font-size: 28px; margin: 44px 0 12px; }
+.doc p, .doc li { color: #d5dae3; } .doc p + p { margin-top: 10px; }
+.doc ul, .doc ol { padding-left: 22px; display: grid; gap: 6px; }
+.doc table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15.5px; }
+.doc th, .doc td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.doc th { color: var(--gold); font-weight: 600; width: 34%; }
+.doc code { background: rgba(255, 255, 255, 0.1); padding: 1px 6px; border-radius: 6px; font-size: 0.92em; }
+.doc .card-doc { padding: 18px 20px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); margin-top: 12px; }
+.doc .card-doc h3 { font-size: 21px; margin-bottom: 6px; }
+.doc .live { padding: 12px 16px; border-radius: 12px; border: 1px solid var(--cyan); background: rgba(53, 220, 255, 0.08); margin-top: 14px; }

@@ -35,6 +35,7 @@ export default defineConfig({
         index: resolve(__dirname, 'index.html'),
         musee: resolve(__dirname, 'musee.html'),
         dedale: resolve(__dirname, 'dedale.html'),
+        copilote: resolve(__dirname, 'copilote.html'),
       },
     },
   },

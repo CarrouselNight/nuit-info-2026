@@ -135,7 +135,7 @@ function addPoints(n) {
   g.score = Math.max(0, g.score + n);
   burst(g.p.x, g.p.y, n >= 0 ? '#ffe66d' : '#ff5a4a', 10);
 }
-function timed(name, secs) { g.fx[name] = secs; if (name === 'boussole') g.path = findPath(); }
+function timed(name, secs) { g.fx[name] = secs; onFx?.(name, secs); if (name === 'boussole') g.path = findPath(); }
 function teleport() { const t = freeTile(6); burst(g.p.x, g.p.y, '#b388ff', 24); g.p.x = t.x + 0.5; g.p.y = t.y + 0.5; burst(g.p.x, g.p.y, '#b388ff', 24); }
 function burst(x, y, color, n = 12) { if (reduced) n = Math.min(n, 4); for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = 1 + Math.random() * 4; g.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4, color }); } }
 
@@ -368,6 +368,7 @@ function gameOver() {
   $('o-title').textContent = 'Le temps est écoulé';
   $('o-text').textContent = `${g.pseudo}, vous avez atteint le niveau ${g.level} avec ${g.score} points : ${g.doors} portes franchies, ${g.walls} murs cassés, ${g.shots} tirs.`;
   $('btn-start').textContent = 'Rejouer'; $('overlay').hidden = false; $('btn-start').focus();
+  onOver?.();
 }
 $('start-form').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -403,3 +404,22 @@ addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (document.hidden && g.running) g.paused = true; });
 
 resize(); build(1); loadScores(); requestAnimationFrame(frame);
+
+// ───────────── Disquette, la mascotte : elle explique par écrit ce que le jeu signale par le son ─────────────
+let onFx = null, onOver = null;
+import('./mascotte.js').then(({ initMascotte }) => {
+  const m = initMascotte({ page: 'dedale' });
+  const help = { label: "Voir l’aide", run: () => $('help').showModal() };
+  const BAD = { inverse: 'Commandes inversées : gauche et droite, haut et bas sont échangés', miroir: 'Points inversés : chaque porte vous retire des points', glu: 'Glu : vous avancez au ralenti' };
+  let best = 0; try { best = Math.max(0, ...JSON.parse(localStorage.getItem('dedale-scores') || '[]').map((r) => r.score || 0)); } catch { best = 0; }
+  setTimeout(() => m.say('Avant de jouer : Espace tire. Un mur fissuré cède et ouvre un raccourci, un mur plein vous fait perdre du temps.', { prio: 2, once: 'dedale', actions: [help] }), 900);
+  // blocage : le formulaire refuse de partir sans pseudo ; Disquette propose de le remplir
+  $('pseudo').addEventListener('invalid', () => m.say('Il manque un pseudo pour lancer la partie et entrer au classement. Je peux en mettre un pour vous.', { prio: 3, mood: 'worry', actions: [{ label: 'Jouer sous « Nuitudiant »', primary: true, run: () => { $('pseudo').value = 'Nuitudiant'; $('start-form').requestSubmit(); } }] }));
+  onFx = (name, secs) => { if (BAD[name]) m.say(`${BAD[name]} pendant ${secs} secondes.`, { prio: 3, mood: 'worry' }); else m.say(`Effet « ${FX_NAMES[name] || name} » pendant ${secs} secondes.`, { prio: 1 }); };
+  onOver = () => {
+    if (g.score > best) { m.say(`Nouveau record personnel : ${g.score} points (l'ancien était de ${best}).`, { prio: 2, mood: 'happy' }); best = g.score; }
+    else m.say(`${g.score} points. Votre record reste ${best}. Les séquences de portes cachées rapportent gros : elles sont dans l'aide.`, { prio: 2, actions: [help] });
+  };
+  m.setIdle(() => (g.running && !g.paused ? { text: 'Le chrono tourne et vous ne bougez plus ! Flèches ou Z Q S D pour avancer, Espace pour tirer.' } : { text: 'Prêt ? Entrée lance la partie. Le mode « robots » ajoute des adversaires qui tirent.', actions: [help] }));
+  m.setHelp(() => ({ text: 'But : trouver la machine dorée avant la fin du chrono. Chaque porte a un effet, parfois caché. Tirez dans les murs fissurés pour créer des raccourcis.', actions: [help] }));
+});
