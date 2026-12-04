@@ -217,3 +217,16 @@ body.piloting #scene { cursor: crosshair !important; }
 #b-retry { background: var(--brass); color: #1b1407; font-weight: 600; border-color: transparent; }
 #b-leave { position: absolute; right: 18px; bottom: 18px; }
 body.battling #topbar .actions, body.battling #mem-count, body.battling #bubble, body.battling #skip-flight { display: none; }
+
+/* ───── Étages : toujours visibles, à droite ───── */
+#floors { position: fixed; right: 14px; top: 50%; transform: translateY(-50%); z-index: 6; display: grid; gap: 6px; padding: 10px 8px; border-radius: 16px; background: rgba(10, 14, 20, 0.72); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(8px); }
+#floors p { margin: 0 0 2px; text-align: center; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+#floors button { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.04); color: var(--ink); font-size: 13px; cursor: pointer; text-align: left; }
+#floors button strong { display: grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--c); color: var(--c); font-size: 13px; }
+#floors button:hover { background: rgba(255, 255, 255, 0.12); }
+#floors button[aria-current="true"] { border-color: var(--c); background: rgba(255, 255, 255, 0.1); }
+#floors button[aria-current="true"] strong { background: var(--c); color: #0a0e14; }
+body.playing #floors, body.flying #floors, body.riding #hint { display: none; }
+body.riding #floors { pointer-events: none; opacity: .6; }
+#fade.quick { transition-duration: .22s; }
+@media (max-width: 760px) { #floors button span { display: none; } #floors button { padding: 4px; } }

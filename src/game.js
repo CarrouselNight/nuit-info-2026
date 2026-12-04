@@ -339,10 +339,13 @@ export async function initGame(w) {
     w.closeWings?.(); // les portes des salles se ferment : la balle reste dans la galerie
     msg.hidden = true; hud.hidden = false; document.body.classList.add('playing');
     rift.visible = true; hand.visible = true;
-    state.zone = null; state.speed = 6.5;
-    w.travel(new THREE.Vector3(0, EYE, 18.6), new THREE.Vector3(0, 2.2, 0), () => { state.zone = ZONE; });
-    if (w.reducedMotion) state.zone = ZONE;
-    if (matchMedia('(pointer: fine)').matches) canvas.requestPointerLock?.();
+    // téléportation immédiate dans la zone de jeu, d'où que l'on parte (salle, sous-sol, bout de la galerie)
+    w.setLevel?.(null); state.tween = null; state.speed = 6.5;
+    state.pos.set(0, EYE, 18.6); state.yaw = 0; state.pitch = 0.03; state.jump = 0;
+    state.zone = ZONE;
+    const fade = document.getElementById('fade'); document.getElementById('fade-text').textContent = 'Casse-musée';
+    if (!w.reducedMotion) { fade.classList.add('on', 'quick'); setTimeout(() => fade.classList.remove('on'), 260); setTimeout(() => fade.classList.remove('quick'), 800); }
+    if (matchMedia('(pointer: fine)').matches) canvas.requestPointerLock?.()?.catch?.(() => {});
     holdBall(); refreshHud(); beep(440, 0.1); setTimeout(() => beep(660, 0.14), 110);
   }
   function quit() {
@@ -387,7 +390,7 @@ export async function initGame(w) {
   $('g-quit').addEventListener('click', quit);
   $('g-jump').addEventListener('click', jump);
   w.onClick = (p) => {
-    if (g.active) { if (!g.over) { if (matchMedia('(pointer: fine)').matches && !document.pointerLockElement) canvas.requestPointerLock?.(); return true; } return true; }
+    if (g.active) { if (!g.over) { if (matchMedia('(pointer: fine)').matches && !document.pointerLockElement) canvas.requestPointerLock?.()?.catch?.(() => {}); return true; } return true; }
     if (p?.action === 'game') { start(); return true; }
     return false;
   };

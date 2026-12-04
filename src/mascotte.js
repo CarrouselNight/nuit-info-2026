@@ -11,12 +11,30 @@ const LEVELS = [
   { name: 'Bavarde', text: 'En plus, je commente ce que vous regardez et je glisse des anecdotes.' },
 ];
 const CLIPPY_LINES = [
-  'Il semblerait que vous utilisiez un site web. Voulez-vous de l\'aide pour utiliser un site web ?',
-  'Psst ! Vous avez bougé la souris. Je préférais vous le signaler.',
-  'Je suis toujours là. Au cas où. On ne sait jamais.',
-  'Astuce : vous pouvez cliquer sur les boutons. Ils sont faits pour ça.',
-  'Vous n\'avez encore rien sauvegardé depuis 8 secondes. Tout va bien ?',
-  'Je vois que vous lisez cette bulle. Voulez-vous que je vous la relise ?',
+  "Il semblerait que vous utilisiez un site web. Voulez-vous de l'aide pour utiliser un site web ?",
+  "Psst ! Vous avez bougé la souris. Je préférais vous le signaler.",
+  "Je suis toujours là. Au cas où. On ne sait jamais.",
+  "Astuce : vous pouvez cliquer sur les boutons. Ils sont faits pour ça.",
+  "Vous n'avez encore rien sauvegardé depuis 8 secondes. Tout va bien ?",
+  "Je vois que vous lisez cette bulle. Voulez-vous que je vous la relise ?",
+  "Il semblerait que vous essayiez de m'ignorer. Voulez-vous de l'aide pour m'ignorer ?",
+  "Le saviez-vous ? Je pèse 1,44 Mo. Cette page en pèse davantage. Je ne juge pas.",
+  "Vous avez fait défiler la page. Excellent choix. Je l'aurais fait aussi.",
+  "Souhaitez-vous que je vous explique ce qu'est un musée ? C'est un bâtiment. Avec des choses dedans.",
+  "Astuce de pro : la croix en haut à droite ferme cette bulle. Une autre arrivera. C'est le concept.",
+  "Je remarque que vous n'avez pas cliqué sur moi depuis un moment. Je ne suis pas vexée. Un peu.",
+  "En 2006, on m'insérait dans un lecteur. Aujourd'hui je m'insère dans vos pensées.",
+  "Vous semblez concentré. Je vous interromps pour vous dire de rester concentré.",
+  "Rappel : il est l'heure qu'il est. Vous pouvez reprendre une activité normale.",
+  "Voulez-vous rédiger une lettre ? Non ? Personne ne veut plus rédiger de lettre.",
+  "J'ai sauvegardé cette bulle au cas où vous voudriez la relire plus tard. De rien.",
+  "Erreur 404 : silence introuvable.",
+  "Il vous reste beaucoup de choses à voir. Je peux toutes vous les commenter. Une par une.",
+  "Vous pouvez me couper dans les réglages. Mais vous ne le ferez pas. On s'amuse trop.",
+  "Petit conseil : respirez. Voilà. Encore. Parfait. Je compte pour vous si vous voulez.",
+  "Vous regardez l'écran. C'est bien. C'est là que tout se passe.",
+  "Attention, vous êtes sur le point de continuer ce que vous faisiez. Confirmer ?",
+  "Je viens de vérifier : tout va bien. Je revérifie dans 8 secondes.",
 ];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -108,7 +126,7 @@ export function initMascotte({ page }) {
     }
     if (o.once) { st.vus[o.once] = 1; persist(); }
     lastSpoke = performance.now(); current = { prio };
-    show(st.clippy && !o.force && prio < 3 ? `Hé ! ${text}` : text, o);
+    show(st.clippy && !o.force && !o.clippy && prio < 3 ? `Hé ! ${text}` : text, o);
     return true;
   }
 
@@ -147,7 +165,7 @@ export function initMascotte({ page }) {
   setInterval(() => {
     if (document.hidden || hidden || st.min) return;
     const idle = performance.now() - lastActivity;
-    if (st.clippy && bubble.hidden && performance.now() - lastSpoke > 7000) { say(CLIPPY_LINES[clippyN++ % CLIPPY_LINES.length], { prio: 1, sticky: true }); return; }
+    if (st.clippy && bubble.hidden && performance.now() - lastSpoke > 7000) { let n = clippyN; while (n === clippyN) n = 1 + Math.floor(Math.random() * (CLIPPY_LINES.length - 1)); clippyN = n; say(CLIPPY_LINES[n], { prio: 1, sticky: true, clippy: true }); return; }
     if (!idleFired && idle > idleDelay()) {
       idleFired = true;
       const m = idleFn?.(); if (m) say(m.text, { prio: 2, mood: 'think', ...m });

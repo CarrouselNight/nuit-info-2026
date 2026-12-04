@@ -52,7 +52,7 @@ export function initDepths(w) {
     fills.forEach((f, i) => { f.intensity = saved.fills[i]; });
     saved = null; renderer.shadowMap.needsUpdate = true;
   }
-  w.setLevel = setLevel;
+  w.setLevel = (L) => { setLevel(L); refreshFloors(); };
   w.applyLevel = () => { if (state.level) applyLight(state.level); };
 
   // ───────────── Trajet en ascenseur ─────────────
@@ -65,20 +65,57 @@ export function initDepths(w) {
       const d = ac.createOscillator(), g = ac.createGain(); d.type = 'triangle'; d.frequency.value = 880; g.gain.setValueAtTime(0.05, t + 1.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.7);
       d.connect(g).connect(ac.destination); d.start(t + 1.2); d.stop(t + 1.7); } catch { /* pas de son */ }
   }
+  // plateau lumineux qui accompagne le visiteur pendant le trajet
+  const pad = new THREE.Group();
+  pad.add(new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, 0.06, 40), M.frame));
+  const padRing = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.045, 8, 48), glow(0xffffff)); padRing.rotation.x = Math.PI / 2; padRing.position.y = 0.05; pad.add(padRing);
+  pad.visible = false; scene.add(pad);
+  const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+  const blackout = async (on, ms) => { $('fade').classList.toggle('quick', true); $('fade').classList.toggle('on', on); await wait(ms); };
+  // déplace la caméra verticalement dans la cabine pendant `dur` secondes
+  function glide(x, z, y0, y1, yaw, dur) {
+    return new Promise((done) => {
+      let t = 0;
+      w.cameraOverride = (dt) => {
+        t = Math.min(dur, t + dt); const k = ease(t / dur);
+        state.pos.set(x, y0 + (y1 - y0) * k, z); state.yaw = yaw; state.pitch = 0;
+        w.camera.position.copy(state.pos); w.camera.rotation.set(0, yaw, 0);
+        pad.position.set(x, state.pos.y - EYE, z);
+        if (t >= dur) { w.cameraOverride = null; done(); }
+        return true;
+      };
+    });
+  }
+  function refreshFloors() { for (const b of document.querySelectorAll('#floors button')) b.setAttribute('aria-current', String(b.dataset.floor === (state.level?.id || 'galerie'))); }
   async function ride(L) {
-    if (riding || state.zone) return;
-    riding = true; w.closeInfo(); state.tween = null;
-    const from = state.level, cab = (L || from || levels[0]).lift;
+    if (riding || state.zone || w.cameraOverride || L === state.level) return;
+    riding = true; w.closeInfo(); state.tween = null; document.body.classList.add('riding');
+    const from = state.level, start = (from || L).lift, end = (L || from).lift;
+    const y0 = EYE + (from ? from.y : 0), y1 = EYE + (L ? L.y : 0), dir = Math.sign(y1 - y0) || -1;
+    const out = L ? L.out : [0, 2.1], yaw = Math.atan2(-out[0], -out[1]);
     $('fade-text').textContent = L ? `${L.floor} · ${L.name}` : 'Niveau 0 · La galerie';
-    $('fade').classList.add('on'); hum(!L);
-    await wait(reducedMotion ? 0 : 600);
+    padRing.material.color.set((L || from).color).multiplyScalar(2);
     if (L && !L.built) { L.built = true; try { await L.build(L); } catch (err) { console.error(err); } }
-    setLevel(L);
-    const out = L ? L.out : [0, 2.1];
-    state.pos.set(cab[0] + out[0], EYE + (L ? L.y : 0), cab[1] + out[1]);
-    state.yaw = Math.atan2(-out[0], -out[1]); state.pitch = 0;
-    await wait(reducedMotion ? 0 : 750);
-    $('fade').classList.remove('on'); riding = false;
+    if (reducedMotion) {
+      $('fade').classList.add('on'); await wait(150); setLevel(L);
+      state.pos.set(end[0] + out[0], y1, end[1] + out[1]); state.yaw = yaw; state.pitch = 0;
+      await wait(150); $('fade').classList.remove('on');
+    } else {
+      // appelé de loin (boutons d'étage, liste, maquette) : on se retrouve d'abord dans la cabine
+      if (Math.hypot(state.pos.x - start[0], state.pos.z - start[1]) > 3.2) { await blackout(true, 220); state.pos.set(start[0], y0, start[1]); state.yaw = yaw; state.pitch = 0; await blackout(false, 200); }
+      pad.visible = true; hum(!L);
+      // départ : la cabine s'enfonce (ou s'élève), le noir du puits arrive
+      const leave = glide(start[0], start[1], y0, y0 + dir * 3.2, yaw, 1.1);
+      await wait(550); await blackout(true, 420); await leave;
+      setLevel(L); refreshFloors();
+      // arrivée : on émerge dans la cabine d'en bas (ou d'en haut) et on ralentit
+      const arrive = glide(end[0], end[1], y1 - dir * 4.5, y1, yaw, 1.7);
+      await blackout(false, 300); await arrive;
+      pad.visible = false; $('fade').classList.remove('quick');
+      // on sort de la cabine
+      w.travel(new THREE.Vector3(end[0] + out[0], y1, end[1] + out[1]), null);
+    }
+    riding = false; document.body.classList.remove('riding'); refreshFloors();
     w.say?.(L ? L.name : 'La galerie', L ? L.intro : 'De retour dans la galerie.');
   }
   w.takeLift = (id) => ride(levels.find((l) => l.id === id) || null);
@@ -106,6 +143,16 @@ export function initDepths(w) {
       }, x - 1.12, 3.5, z, Math.PI / 2);
     }
   }
+  // les étages, toujours visibles dans l'interface : un clic appelle l'ascenseur
+  const floors = $('floors');
+  const floorBtn = (id, num, name, hex, go) => {
+    const b = document.createElement('button'); b.dataset.floor = id; b.style.setProperty('--c', hex);
+    b.innerHTML = `<strong>${num}</strong><span>${name}</span>`; b.setAttribute('aria-label', `Étage ${num} : ${name}`);
+    b.addEventListener('click', go); floors.append(b);
+  };
+  floorBtn('galerie', '0', 'Galerie', '#d2ab60', () => ride(null));
+  for (const L of levels) floorBtn(L.id, L.floor.replace('Niveau ', ''), L.name, `#${new THREE.Color(L.color).getHexString()}`, () => ride(L));
+  refreshFloors();
   for (const L of levels) {
     cabin(L, 0, false);
     w.actions[`lift-${L.id}`] = () => ride(L);

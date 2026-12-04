@@ -742,7 +742,9 @@ function lookAngles(from, to) {
 }
 function travel(pos, target, onDone) {
   // la destination décide du niveau : galerie (aucun) ou l'un des lieux souterrains
-  world.setLevel?.((world.levels || []).find((l) => Math.abs(pos.y - (EYE + l.y)) < 1) || null);
+  // (les deux sous-sols sont à la même profondeur : on garde celui où l'on est, sinon celui qui contient la destination)
+  const under = (world.levels || []).filter((l) => Math.abs(pos.y - (EYE + l.y)) < 1);
+  world.setLevel?.(under.find((l) => l === state.level) || under.find((l) => l.inside(pos.x, pos.z)) || under[0] || null);
   const to = { pos: pos.clone(), ...(target ? lookAngles(pos, target) : { yaw: state.yaw, pitch: state.pitch }) };
   if (reducedMotion) { state.pos.copy(to.pos); state.yaw = to.yaw; state.pitch = to.pitch; state.tween = null; onDone?.(); return; }
   const from = { pos: state.pos.clone(), yaw: state.yaw, pitch: state.pitch };
@@ -764,11 +766,13 @@ addEventListener('blur', () => keys.clear());
 let drag = null;
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
+const PICK_RANGE = 10; // mètres
 function pick(e) {
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  const hit = raycaster.intersectObjects(proxies, false).find((h) => h.object.userData.lv === state.level?.id);
+  // au-delà de quelques mètres, un clic vise le sol : on ne sélectionne plus une œuvre à l'autre bout de la salle
+  const hit = raycaster.intersectObjects(proxies, false).find((h) => h.object.userData.lv === state.level?.id && h.distance < (h.object.userData.reach ?? PICK_RANGE));
   if (hit?.object.userData.action) return { action: hit.object.userData.action };
   if (hit) return { index: hit.object.userData.index };
   const fp = new THREE.Vector3();

@@ -237,6 +237,7 @@ Sans ces variables, le site fonctionne et le copilote affiche « Mode sans IA »
 
 Tous sont accessibles depuis le panneau « Œuvres », rubrique « Autres lieux », et depuis la maquette du hall.
 
+- **Les étages** : un sélecteur « Étages » reste affiché à droite de l'écran (0 Galerie, −1 Réserve des Ratés, −2 Mémorial des Épreuves). Un clic appelle l'ascenseur : la cabine descend réellement, le noir du puits passe, et l'on émerge à l'étage choisi. Les cabines de verre de la galerie font la même chose.
 - **La Réserve des Ratés** (ascenseur, niveau −1) : une réserve sombre, entre caisses et bâches, qui expose huit inventions
   **réelles** qui ont échoué : le baladeur Zune (2006), le sac à dos-fusée (2008), la télévision 3D (2010), les lunettes connectées (2013),
   l'hoverboard (2015), la route solaire (2016), le presse-jus connecté (2016) et l'épingle à IA (2024). Chaque cartel dit pourquoi ça a raté et ce qu'on en a gardé.
