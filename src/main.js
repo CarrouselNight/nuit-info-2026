@@ -17,6 +17,7 @@ import { initExtras } from './extras.js';
 import { initDepths } from './depths.js';
 import { initFlight } from './flight.js';
 import { initMaquette } from './maquette.js';
+import { initBattle } from './battle.js';
 
 const world = {}; // tout ce que le mini-jeu a besoin de connaître du musée
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -791,6 +792,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
 });
 canvas.addEventListener('pointerup', (e) => {
+  if (world.cameraOverride) { drag = null; return; } // en vol ou en combat, un clic ne déplace pas le visiteur
   if (drag && !drag.moved && performance.now() - drag.t < 500) {
     const p = pick(e);
     if (world.onClick?.(p)) { /* le jeu a pris le clic */ }
@@ -1059,6 +1061,7 @@ async function init() {
   initDepths(world);
   initFlight(world);
   initMaquette(world);
+  initBattle(world);
   if (params.get('q')) autoQuality = false;
   setQuality(startQ);
   updateMovement(0);

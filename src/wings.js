@@ -85,7 +85,7 @@ export function initWings(w) {
 
   function buildWing(cfg) {
     const s = cfg.side, cz = cfg.z, cx = s * (HALL + BR + R);
-    const wg = { ...cfg, cx, cz, open: false, loaded: false, doorK: 0, doorTarget: 0, spin: [], bob: [] };
+    const wg = { ...cfg, cx, cz, open: false, loaded: false, doorK: 0, doorTarget: 0, spin: [], bob: [], props: [] };
     const col = glow(cfg.color);
     const a0 = s === -1 ? 0 : Math.PI;                 // direction du portail (vers la galerie)
     const at = (ang, rad) => [cx + Math.cos(a0 + ang) * rad, cz - Math.sin(a0 + ang) * rad];
@@ -219,7 +219,7 @@ export function initWings(w) {
     const [x, z] = wg.at(ang, rad);
     model.position.set(x, y, z);
     model.rotation.y = face ? Math.atan2(wg.cx - x, wg.cz - z) + spinY : spinY;
-    scene.add(model);
+    scene.add(model); wg.props.push(model);
     if (y < 0.5) { blob(x, 0.02, z, shadow, shadow, 0.5); if (r) obstacles.push({ x, z, r }); }
     return model;
   }
@@ -301,11 +301,11 @@ export function initWings(w) {
     const jobs = wg.exhibits.map(async (ex, k) => {
       const model = await load(ex.model, { height: ex.h });
       const ang = (k + 0.5) * step, [x, z] = wg.at(ang, 6.4);
-      add(new THREE.Mesh(plinthGeo, M.marble), x, 0.45, z);
+      wg.props.push(add(new THREE.Mesh(plinthGeo, M.marble), x, 0.45, z));
       add(new THREE.Mesh(ringGeo, glow(wg.color)), x, 0.03, z);
       blob(x, 0.02, z, 2.4, 2.4, 0.5);
       obstacles.push({ x, z, r: 0.85 });
-      if (model) { model.position.set(x, 0.9, z); model.rotation.y = Math.atan2(wg.cx - x, wg.cz - z); scene.add(model); w.memory?.register(ex.model, model, new THREE.Vector3(x, 0, z)); }
+      if (model) { model.position.set(x, 0.9, z); model.rotation.y = Math.atan2(wg.cx - x, wg.cz - z); scene.add(model); wg.props.push(model); w.memory?.register(ex.model, model, new THREE.Vector3(x, 0, z)); }
       const [qx, qz] = wg.at(ang + 0.27, 5.4);
       plaque(ex, qx, qz, Math.atan2(wg.cx - qx, wg.cz - qz));
       // clic : on s'approche et la fiche s'ouvre
@@ -316,12 +316,56 @@ export function initWings(w) {
         w.travel(new THREE.Vector3(vx, EYE, vz), new THREE.Vector3(x, 0.9 + ex.h * 0.5, z));
         w.setTour?.(w.stops.length + wg.base + k); // l'œuvre prend sa place dans la visite guidée
         w.memory?.save(ex.model);
-        w.showInfo({ year: ex.year, name: ex.name, tagline: `${wg.name} · ${ex.tagline} · ${ex.real ? 'invention réelle' : 'souvenir du futur'}`, text: ex.text }, false);
+        w.showInfo({ year: ex.year, name: ex.name, tagline: `${wg.name} · ${ex.tagline} · ${ex.real ? 'invention réelle' : 'souvenir du futur'}`, text: ex.text }, false,
+          ex.model === 'e_trou_noir' ? { label: '▶ Mettre en marche le trou noir', fn: () => blackHole(wg, x, 0.9 + ex.h * 0.55, z) } : null);
       };
     });
     jobs.push(DECOR[wg.id](wg));
     await Promise.all(jobs);
     wg.loaded = true;
+  }
+
+  // ───────────── Le trou noir avale la salle ─────────────
+  // Tout ce que contient l'Observatoire s'étire en spirale vers le trou noir, le visiteur aussi. Écran noir, puis tout revient intact.
+  let swallowing = false;
+  function blackHole(wg, hx, hy, hz) {
+    if (swallowing || state.zone) return;
+    swallowing = true; w.closeInfo(); state.tween = null;
+    const camera = w.camera, hole = new THREE.Vector3(hx, hy, hz), v = new THREE.Vector3();
+    const props = wg.props.map((o) => ({ o, p: o.position.clone(), s: o.scale.clone(), ry: o.rotation.y, d: Math.random() * 0.35 }));
+    const ball = add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide })), hx, hy, hz);
+    const ring = add(new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.14, 10, 72), glow(0xff9a3a, 3)), hx, hy, hz); ring.rotation.x = 1.15;
+    const ring2 = add(new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.05, 8, 72), glow(0xffe0a0, 3)), hx, hy, hz); ring2.rotation.x = 1.3;
+    let ac = null;
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), a = ac.createGain(), t0 = ac.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(140, t0); o.frequency.exponentialRampToValueAtTime(22, t0 + 5.4); a.gain.setValueAtTime(0.0001, t0); a.gain.linearRampToValueAtTime(0.12, t0 + 3.5); a.gain.linearRampToValueAtTime(0.0001, t0 + 5.6); o.connect(a).connect(ac.destination); o.start(t0); o.stop(t0 + 5.7); } catch { /* pas de son */ }
+    const cam0 = camera.position.clone(), fov0 = camera.fov, D = 5.4;
+    let t = 0, done = false;
+    w.cameraOverride = (dt) => {
+      t += dt; const k = Math.min(1, t / D), e = k * k * k;
+      for (const q of props) {
+        const kk = Math.max(0, Math.min(1, (k - q.d) / (1 - q.d))), ee = kk * kk;
+        v.copy(q.p).sub(hole);
+        const a = Math.atan2(v.z, v.x) + ee * 9, rad = Math.hypot(v.x, v.z) * (1 - ee);
+        q.o.position.set(hole.x + Math.cos(a) * rad, hole.y + v.y * (1 - ee), hole.z + Math.sin(a) * rad);
+        q.o.scale.copy(q.s).multiplyScalar(Math.max(0.02, 1 - ee)); q.o.rotation.y = q.ry + ee * 9;
+      }
+      ball.scale.setScalar(0.4 + e * 14); ring.scale.setScalar(1 + e * 8); ring2.scale.setScalar(1 + e * 8.5);
+      ring.rotation.z += dt * (1 + e * 9); ring2.rotation.z -= dt * (0.6 + e * 6);
+      camera.position.lerpVectors(cam0, hole, e * 0.93);
+      if (!reducedMotion) { camera.position.x += (Math.random() - 0.5) * 0.1 * k; camera.position.y += (Math.random() - 0.5) * 0.1 * k; }
+      camera.lookAt(hole); camera.fov = fov0 + e * 58; camera.updateProjectionMatrix();
+      if (k >= 1 && !done) {
+        done = true;
+        $('fade-text').textContent = ''; $('fade').classList.add('on');
+        setTimeout(() => {
+          for (const q of props) { q.o.position.copy(q.p); q.o.scale.copy(q.s); q.o.rotation.y = q.ry; }
+          scene.remove(ball, ring, ring2); camera.fov = fov0; camera.updateProjectionMatrix();
+          w.cameraOverride = null; swallowing = false; $('fade').classList.remove('on'); ac?.close?.();
+          w.say?.('Observatoire', "Rassurez-vous : ce n'était qu'une maquette. Un vrai trou noir, lui, ne rend jamais rien.");
+        }, 1300);
+      }
+      return true;
+    };
   }
 
   // Ouvre la porte d'une salle et attend que son contenu soit chargé (une seule fois).

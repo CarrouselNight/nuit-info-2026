@@ -143,3 +143,44 @@ body.flying #hint, body.flying #info, body.flying #panel-list { display: none; }
 #panel-list h2 { margin-top: 16px; }
 #panel-list h2:first-child { margin-top: 2px; }
 #info-run[hidden] { display: none; }
+
+/* ───── Combat spatial ───── */
+#battle { position: fixed; inset: 0; z-index: 9; pointer-events: none; font-family: "Segoe UI", system-ui, sans-serif; }
+#battle button { pointer-events: auto; }
+.b-top { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; width: min(620px, calc(100vw - 32px)); }
+#b-kills { margin: 0; padding: 7px 18px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-weight: 600; }
+#b-kills:empty { display: none; }
+#b-boss { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 8px 16px; border-radius: 14px; background: rgba(20, 6, 10, 0.82); border: 1px solid #ff3fa4; }
+#b-boss[hidden] { display: none; }
+#b-boss strong { font-family: Georgia, serif; font-weight: 400; font-size: 22px; letter-spacing: .18em; color: #ff8ad0; }
+#b-phase { font-size: 13px; color: var(--muted); }
+.b-bar { height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.b-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff3fa4, #ffb347); transition: width .2s; }
+.b-life { position: absolute; left: 18px; bottom: 22px; width: min(300px, 46vw); display: grid; gap: 4px; }
+.b-life span { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+#b-hp { background: linear-gradient(90deg, #35dcff, #57e06a); }
+#b-hp.low { background: #ff4a3a; }
+#b-cross { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border: 2px solid rgba(111, 243, 255, 0.85); border-radius: 50%; }
+#b-cross::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; }
+#b-marks i { position: absolute; display: none; width: 34px; height: 34px; border: 2px solid #ff3fa4; }
+#b-marks i.boss { border-color: #ffb347; width: 56px; height: 56px; }
+#b-marks i.off { width: 0; height: 0; border: 9px solid transparent; border-left: 16px solid #ff3fa4; }
+#b-marks i.off.boss { border-left-color: #ffb347; }
+#b-hit { position: absolute; inset: 0; box-shadow: inset 0 0 160px 40px rgba(255, 30, 30, 0.75); opacity: 0; }
+#b-hit.show { animation: bhit .5s ease-out; }
+@keyframes bhit { from { opacity: 1; } to { opacity: 0; } }
+#b-msg { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); margin: 0; padding: 8px 20px; border-radius: 999px; background: rgba(6, 8, 13, 0.82); border: 1px solid var(--line); font-weight: 600; text-align: center; opacity: 0; transition: opacity .3s; max-width: calc(100vw - 32px); }
+#b-msg.show { opacity: 1; }
+#b-msg.big { font-family: Georgia, serif; font-weight: 400; font-size: clamp(22px, 3.4vw, 38px); border-radius: 18px; padding: 14px 30px; border-color: var(--brass); }
+#b-story { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); width: min(820px, calc(100vw - 40px)); margin: 0; text-align: center; font-family: Georgia, serif; font-size: clamp(22px, 3.2vw, 36px); line-height: 1.35; color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.8); opacity: 0; }
+#b-story.show { animation: story 6s ease both; }
+@keyframes story { 0% { opacity: 0; transform: translate(-50%, 14px); } 14% { opacity: 1; transform: translate(-50%, 0); } 84% { opacity: 1; } 100% { opacity: 0; } }
+.b-keys { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; }
+#b-end { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 32px)); text-align: center; padding: 26px 24px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(14px); pointer-events: auto; }
+#b-end[hidden] { display: none; }
+#b-end h2 { font-family: Georgia, serif; font-weight: 400; font-size: 30px; margin: 0 0 8px; }
+#b-end p { margin: 0 0 18px; color: var(--muted); }
+#b-end div { display: flex; gap: 10px; justify-content: center; }
+#b-retry { background: var(--brass); color: #1b1407; font-weight: 600; border-color: transparent; }
+#b-leave { position: absolute; right: 18px; bottom: 18px; }
+body.battling #topbar .actions, body.battling #mem-count, body.battling #bubble, body.battling #skip-flight { display: none; }

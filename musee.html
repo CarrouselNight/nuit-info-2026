@@ -77,6 +77,26 @@
 
   <div id="bubble" role="status" aria-live="polite" hidden><strong id="bubble-who"></strong><span id="bubble-text"></span></div>
 
+  <section id="battle" hidden aria-label="Combat spatial">
+    <div class="b-top">
+      <p id="b-kills" role="status" aria-live="polite"></p>
+      <div id="b-boss" hidden><strong>GAÏA</strong><div class="b-bar"><i id="b-boss-hp"></i></div><span id="b-phase"></span></div>
+    </div>
+    <div class="b-life"><span>Coque</span><div class="b-bar"><i id="b-hp"></i></div></div>
+    <div id="b-cross" aria-hidden="true"></div>
+    <div id="b-marks" aria-hidden="true"></div>
+    <div id="b-hit" aria-hidden="true"></div>
+    <p id="b-msg" role="status" aria-live="assertive"></p>
+    <p id="b-story" aria-live="polite"></p>
+    <p class="b-keys"><kbd>Souris</kbd> ou <kbd>flèches</kbd> piloter · <kbd>Clic</kbd> ou <kbd>Espace</kbd> tirer</p>
+    <div id="b-end" hidden>
+      <h2 id="b-end-title"></h2>
+      <p id="b-end-text"></p>
+      <div><button id="b-retry">Réessayer</button><button id="b-quit">Retour au musée</button></div>
+    </div>
+    <button id="b-leave">Abandonner</button>
+  </section>
+
   <div id="fade" aria-hidden="true"><p id="fade-text"></p></div>
   <button id="skip-flight" hidden>Terminer le vol</button>
 

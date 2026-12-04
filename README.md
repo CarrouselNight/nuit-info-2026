@@ -173,3 +173,17 @@ Tous sont accessibles depuis le panneau « Œuvres », rubrique « Autres lieux 
   et un clic sur une salle y emmène. Quand le site est servi par `npm start`, les autres visiteurs y apparaissent en lueurs violettes.
 
 Code : `src/depths.js` et `src/depths-data.js` (lieux souterrains), `src/flight.js`, `src/maquette.js`.
+
+## Le combat spatial : défendre le musée
+
+Borne rouge « Mission », à côté de l'embarquement (ou panneau « Œuvres », « Autres lieux »). Code : `src/battle.js`.
+
+- **Piloter** : souris ou flèches (Z Q S D). **Tirer** : clic ou Espace maintenu, avec une légère aide à la visée. Les flèches roses au bord de l'écran indiquent les ennemis.
+- **Première partie** : abattre dix chasseurs-graines, qui ripostent. Chaque chasseur abattu répare un peu la coque.
+- **Gaïa** : au dixième, une plante colossale monte des nuages et referme ses pétales sur le musée. Son œil est son seul point faible, et seulement quand la paupière est ouverte.
+  - Phase 1 : salves visées. Phase 2 : renforts et rayon balayant, annoncé par un trait fin. Phase 3 : graines chercheuses (on peut les abattre), rayon plus rapide.
+- **Fin** : Gaïa ne meurt pas. Son œil s'apaise, elle rouvre ses pétales, rend le musée et refleurit, pendant que le récit explique qu'elle se défendait.
+  Après la victoire, des arbres restent plantés sur la terrasse du musée.
+- « Abandonner » ou « Retour au musée » remet tout en place. « Réessayer » reprend au boss s'il était déjà apparu.
+
+Dans l'Observatoire, la fiche de « La première image d'un trou noir » propose aussi **« Mettre en marche le trou noir »** : toute la salle est aspirée en spirale, le visiteur avec, puis tout revient.
