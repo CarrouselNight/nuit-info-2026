@@ -6,6 +6,8 @@ Site : https://nuit-info.azterny.com
 
 ## Pour le jury : les cinq défis
 
+Présentation illustrée de 4 pages : [presentation-musee.pdf](public/presentation-musee.pdf), aussi en ligne sur https://nuit-info.azterny.com/presentation-musee.pdf.
+
 Chaque défi est intégré au site du sujet national. La page d'accueil porte un bandeau « Jury, les cinq défis en un clic » et une section « Défis » qui reprend ce tableau.
 
 | Défi | Où le trouver | Section de ce README |
