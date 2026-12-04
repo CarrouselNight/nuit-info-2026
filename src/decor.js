@@ -80,10 +80,12 @@ export async function initDecor(w) {
     vaisseau.position.y = -1; g.add(vaisseau);
     g.position.set(0, 6.6, 6.5); g.rotation.set(0.08, 0.5, -0.1);
     scene.add(g);
+    const cables = [];
     for (const [x, z] of [[-1.6, 5.2], [1.6, 5.4], [0, 8.2]]) {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 3.2, 6), M.metal);
-      c.position.set(x, H - 1.6, z); scene.add(c);
+      c.position.set(x, H - 1.6, z); scene.add(c); cables.push(c);
     }
+    w.ship = { group: g, cables }; // utilisé par le vol en navette
   }
   if (banc) {
     [[0, 9.4, 0], [0, -10.2, Math.PI]].forEach(([x, z, r], i) => {

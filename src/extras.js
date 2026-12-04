@@ -118,6 +118,7 @@ export function initExtras(w) {
   w.memory = {
     register(id, model, pos) { const it = { id, model, pos, ghost: false }; items.push(it); if (!seen.has(id) && !suspended) ghost(it, true); },
     save(id) { const it = items.find((x) => x.id === id); if (it) save(it); },
+    has: (id) => seen.has(id),
     // pendant le casse-musée, tout redevient solide pour que les cibles soient bien visibles
     suspend(on) { suspended = on; for (const it of items) if (!seen.has(it.id)) ghost(it, !on); },
   };
@@ -131,7 +132,7 @@ export function initExtras(w) {
   let tick = 0;
   animated.push((dt, t) => {
     holo.opacity = w.reducedMotion ? 0.3 : 0.24 + Math.sin(t * 9) * 0.05 + (Math.sin(t * 47) > 0.92 ? 0.22 : 0);
-    tick += dt; if (tick < 0.25 || suspended || state.zone) return; tick = 0;
+    tick += dt; if (tick < 0.25 || suspended || state.zone || state.level || w.cameraOverride) return; tick = 0;
     for (const it of items) if (it.ghost && Math.hypot(state.pos.x - it.pos.x, state.pos.z - it.pos.z) < 4.8) save(it);
   });
   if (seen.size < total) setTimeout(() => { if (!state.zone) w.say?.('Néo, robot guide', 'Nos souvenirs de 2046 s\'effacent : les œuvres ne sont plus que des hologrammes. Approchez-vous de chacune pour la sauver.'); }, 3500);

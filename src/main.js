@@ -14,6 +14,9 @@ import { initDecor } from './decor.js';
 import { initWings } from './wings.js';
 import { startWarp } from './warp.js';
 import { initExtras } from './extras.js';
+import { initDepths } from './depths.js';
+import { initFlight } from './flight.js';
+import { initMaquette } from './maquette.js';
 
 const world = {}; // tout ce que le mini-jeu a besoin de connaître du musée
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -191,7 +194,9 @@ function buildArchitecture() {
   mirror.rotation.x = -Math.PI / 2; mirror.position.y = -0.006; mirror.userData.noAO = true;
   scene.add(mirror);
   box(25.5, 0.7, 48.5, M.frame, 0, -0.36, 0, { cast: false });
-  box(26.5, 0.12, 49.5, M.cyan, 0, -0.78, 0, thin); // liseré lumineux sous la terrasse
+  // liseré lumineux autour de la terrasse (quatre bandes fines, pour que le dessous reste sombre vu d'en bas)
+  for (const sx of [-1, 1]) box(0.12, 0.1, 48.74, M.cyan, sx * 12.81, -0.74, 0, thin);
+  for (const sz of [-1, 1]) box(25.74, 0.1, 0.12, M.cyan, 0, -0.74, sz * 24.31, thin);
 
   for (const s of [-1, 1]) {
     // Pylônes blancs entre les alcôves, avec un filet de lumière
@@ -482,7 +487,7 @@ function fit(obj, { height, width }) {
   return holder;
 }
 
-function plaque(ex, x, z, rotY) {
+function plaque(ex, x, z, rotY, y = 0, lv) {
   const g = new THREE.Group();
   const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.92, 0.05), M.metal);
   post.position.y = 0.46; g.add(post);
@@ -506,10 +511,10 @@ function plaque(ex, x, z, rotY) {
   top.position.set(0, 1.0, 0.05); top.rotation.x = 0.8;
   g.add(top);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  g.position.set(x, 0, z); g.rotation.y = rotY;
+  g.position.set(x, y, z); g.rotation.y = rotY;
   scene.add(g);
-  blob(x, 0.004, z, 0.55, 0.55, 0.5);
-  obstacles.push({ x, z, r: 0.3 });
+  blob(x, y + 0.004, z, 0.55, 0.55, 0.5);
+  obstacles.push({ x, z, r: 0.3, lv });
 }
 
 async function placeExhibit(ex) {
@@ -712,6 +717,7 @@ function addShafts() {
 const state = { yaw: 0, pitch: -0.03, pos: new THREE.Vector3(0, EYE, 19.6), tween: null, jump: 0, zone: null, speed: 3.6 };
 function inside(x, z) {
   if (state.zone && (z < state.zone.zmin || z > state.zone.zmax)) return false;
+  if (state.level) return state.level.inside(x, z);
   if (!state.zone && world.wingInside?.(x, z)) return true;
   if (z < ZMIN + 0.8 || z > ZMAX - 0.8) return false;
   if (Math.abs(x) <= HALL - 0.55) return true;
@@ -720,6 +726,7 @@ function inside(x, z) {
 }
 function tryMove(nx, nz) {
   for (const o of obstacles) {
+    if (o.lv !== state.level?.id) continue; // chaque niveau a ses propres obstacles
     const dx = nx - o.x, dz = nz - o.z, d = Math.hypot(dx, dz), min = o.r + 0.32;
     if (d < min && d > 1e-4) { nx = o.x + (dx / d) * min; nz = o.z + (dz / d) * min; }
   }
@@ -732,6 +739,8 @@ function lookAngles(from, to) {
   return { yaw: Math.atan2(-d.x, -d.z), pitch: THREE.MathUtils.clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -1.2, 1.2) };
 }
 function travel(pos, target, onDone) {
+  // la destination décide du niveau : galerie (aucun) ou l'un des lieux souterrains
+  world.setLevel?.((world.levels || []).find((l) => Math.abs(pos.y - (EYE + l.y)) < 1) || null);
   const to = { pos: pos.clone(), ...(target ? lookAngles(pos, target) : { yaw: state.yaw, pitch: state.pitch }) };
   if (reducedMotion) { state.pos.copy(to.pos); state.yaw = to.yaw; state.pitch = to.pitch; state.tween = null; onDone?.(); return; }
   const from = { pos: state.pos.clone(), yaw: state.yaw, pitch: state.pitch };
@@ -757,11 +766,11 @@ function pick(e) {
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  const hit = raycaster.intersectObjects(proxies, false)[0];
+  const hit = raycaster.intersectObjects(proxies, false).find((h) => h.object.userData.lv === state.level?.id);
   if (hit?.object.userData.action) return { action: hit.object.userData.action };
   if (hit) return { index: hit.object.userData.index };
   const fp = new THREE.Vector3();
-  if (raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), fp) && fp.distanceTo(state.pos) < 40) return { floor: fp };
+  if (raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), EYE - state.pos.y), fp) && fp.distanceTo(state.pos) < 40) return { floor: fp };
   return null;
 }
 canvas.addEventListener('pointerdown', (e) => {
@@ -789,6 +798,7 @@ canvas.addEventListener('pointerup', (e) => {
     else if (p?.index !== undefined) focusStop(p.index);
     else if (p?.floor) {
       let { x, z } = p.floor;
+      if (state.level) { if (state.level.inside(x, z)) travel(new THREE.Vector3(x, state.pos.y, z), null); drag = null; return; }
       if (!state.zone && world.wingInside?.(x, z)) { travel(new THREE.Vector3(x, EYE, z), null); drag = null; return; }
       x = THREE.MathUtils.clamp(x, -BAY + 0.7, BAY - 0.7); z = THREE.MathUtils.clamp(z, ZMIN + 1, ZMAX - 1);
       if (!inside(x, z)) x = THREE.MathUtils.clamp(x, -HALL + 0.7, HALL - 0.7);
@@ -804,6 +814,7 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 function updateMovement(dt) {
+  if (world.cameraOverride?.(dt)) return; // vol en navette, ascenseur : la caméra est pilotée ailleurs
   const tw = state.tween;
   if (tw) {
     tw.t = Math.min(1, tw.t + dt / tw.dur);
@@ -849,12 +860,14 @@ function focusStop(i) {
   showInfo(s.ex, true);
   [...list.querySelectorAll('button')].forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
 }
-function showInfo(d, canRun) {
+let infoGo = null;
+function showInfo(d, canRun, go) {
   $('info-year').textContent = d.year;
   $('info-title').textContent = d.name;
   $('info-tagline').textContent = d.tagline;
   $('info-text').textContent = d.text;
   $('info-run').hidden = !canRun;
+  infoGo = go?.fn || null; $('info-go').hidden = !go; if (go) $('info-go').textContent = go.label;
   world.onInfo?.(d);
   $('info-count').textContent = tourIndex >= 0 ? `Visite guidée · ${tourIndex + 1} / ${tourTotal()}` : '';
   info.hidden = false;
@@ -875,6 +888,7 @@ function buildUI() {
     $('btn-list').setAttribute('aria-expanded', String(!listPanel.hidden));
   });
   $('info-close').addEventListener('click', closeInfo);
+  $('info-go').addEventListener('click', () => infoGo?.());
   $('info-run').addEventListener('click', () => { if (current >= 0) world.activate?.(stops[current]); });
   $('next').addEventListener('click', () => focusTour(tourIndex + 1));
   $('prev').addEventListener('click', () => focusTour(tourIndex - 1));
@@ -943,6 +957,7 @@ function setQuality(q) {
   renderer.shadowMap.needsUpdate = true;
   panes.visible = q !== 'eco';
   world.applyNight?.();
+  world.applyLevel?.();
   $('quality').value = autoQuality ? 'auto' : (q === 'eco' ? 'low' : q);
   resize();
 }
@@ -988,7 +1003,7 @@ function captureEnvironment() {
 // ───────────────────────── Démarrage ─────────────────────────
 Object.assign(world, {
   THREE, scene, camera, renderer, canvas, state, stops, proxies, obstacles, animated, M, box, blob, fit, loadModel,
-  canvasTexture, softSprite, travel, closeInfo, wallText, wrapText, spot, sun, hemi, fills, captureEnvironment, glass, plaque, showInfo, actions: {}, reducedMotion, H, HALL, BAY, BAYS, BAY_H, ZMIN, ZMAX, EYE, SERIF, SANS,
+  canvasTexture, softSprite, travel, closeInfo, wallText, wrapText, spot, sun, hemi, fills, captureEnvironment, glass, plaque, showInfo, texLoader, actions: {}, reducedMotion, H, HALL, BAY, BAYS, BAY_H, ZMIN, ZMAX, EYE, SERIF, SANS,
 });
 
 async function init() {
@@ -1041,6 +1056,9 @@ async function init() {
   buildUI();
   world.focusTour = focusTour; world.refreshQuality = () => setQuality(quality);
   initExtras(world);
+  initDepths(world);
+  initFlight(world);
+  initMaquette(world);
   if (params.get('q')) autoQuality = false;
   setQuality(startQ);
   updateMovement(0);

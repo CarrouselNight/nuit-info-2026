@@ -157,3 +157,19 @@ npm install && npm run build && npm start        # site + MCP sur http://localho
 - **Carte postale** : le bouton « Photo » télécharge la vue en cours dans un cadre « J'ai visité 2046 ».
 - **Classement gravé** : les meilleurs scores du Dédale s'affichent sur un panneau lumineux de l'Atelier Numérique.
 - **Le Casse-site** : sur la page d'accueil, « Casser cette page » transforme les éléments du catalogue en briques (souris ou flèches, Espace pour lancer, Échap pour réparer).
+
+## Les autres lieux du musée
+
+Tous sont accessibles depuis le panneau « Œuvres », rubrique « Autres lieux », et depuis la maquette du hall.
+
+- **La Réserve des Ratés** (ascenseur, niveau −1) : une réserve sombre, entre caisses et bâches, qui expose huit inventions
+  **réelles** qui ont échoué : le baladeur Zune (2006), le sac à dos-fusée (2008), la télévision 3D (2010), les lunettes connectées (2013),
+  l'hoverboard (2015), la route solaire (2016), le presse-jus connecté (2016) et l'épingle à IA (2024). Chaque cartel dit pourquoi ça a raté et ce qu'on en a gardé.
+- **Le Mémorial des Épreuves** (ascenseur, niveau −2) : un miroir d'eau noire entouré de huit colonnes de lumière, une par épreuve traversée.
+  Toucher une colonne trace un fil lumineux, fait apparaître en hologramme l'œuvre qui y a répondu, et propose d'aller la voir dans le musée.
+- **Le vol en navette** : la borne « Embarquement », sous le vaisseau suspendu, lance un survol commenté de 1 min 45 : sortie par la verrière,
+  passage sous les passerelles, îles flottantes, station orbitale, retour. Échap ou « Terminer le vol » pour l'écourter.
+- **La maquette vivante** : dans le hall, une table porte le musée en miniature. Un point blanc suit le visiteur, les œuvres sauvées passent du cyan à l'or,
+  et un clic sur une salle y emmène. Quand le site est servi par `npm start`, les autres visiteurs y apparaissent en lueurs violettes.
+
+Code : `src/depths.js` et `src/depths-data.js` (lieux souterrains), `src/flight.js`, `src/maquette.js`.

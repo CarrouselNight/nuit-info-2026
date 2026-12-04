@@ -140,6 +140,7 @@ function rpc(msg) {
 // ───────────── HTTP ─────────────
 const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
 async function readBody(req, max) { let body = ''; for await (const chunk of req) { body += chunk; if (body.length > max) return null; } return body; }
+const crowd = new Map(); // visiteurs présents : identifiant → position
 const hits = new Map(); // limite simple : 120 appels MCP par minute et par adresse
 function limited(ip) { const now = Date.now(), h = (hits.get(ip) || []).filter((t) => now - t < 60000); h.push(now); hits.set(ip, h); return h.length > 120; }
 
@@ -170,6 +171,18 @@ createServer(async (req, res) => {
     visits.get(code).add(res);
     req.on('close', () => { const set = visits.get(code); set?.delete(res); if (set && !set.size) visits.delete(code); });
     return undefined;
+  }
+
+  // présence : chaque musée ouvert signale sa position, et reçoit celle des autres (affichées sur la maquette)
+  if (url.pathname === '/api/presence' && req.method === 'POST') {
+    const body = await readBody(req, 300);
+    let p; try { p = JSON.parse(body); } catch { return json(res, 400, []); }
+    const id = String(p?.id ?? '').replace(/[^a-z0-9]/gi, '').slice(0, 16);
+    if (!id) return json(res, 400, []);
+    const clampN = (v) => Math.max(-70, Math.min(70, Number(v) || 0)), now = Date.now();
+    crowd.set(id, { x: clampN(p.x), z: clampN(p.z), t: now });
+    for (const [k, v] of crowd) if (now - v.t > 9000) crowd.delete(k);
+    return json(res, 200, [...crowd].filter(([k]) => k !== id).slice(0, 12).map(([, v]) => ({ x: v.x, z: v.z })));
   }
 
   if (url.pathname === '/api/scores') {

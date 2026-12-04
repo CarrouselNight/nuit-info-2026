@@ -1,0 +1,48 @@
+// Les deux lieux sous la galerie.
+// RATES : uniquement des inventions réelles qui ont échoué (aucune n'est inventée).
+// EPREUVES : les épreuves traversées, chacune reliée à l'œuvre du musée qui y a répondu.
+export const RATES = [
+  { model: 'r_zune', year: 2006, h: 0.75, name: 'Le baladeur Zune', tagline: 'Arrivé cinq ans trop tard',
+    text: "Lancé fin 2006 pour concurrencer le baladeur le plus vendu au monde, il n'a jamais dépassé quelques pour cent du marché. Sa fabrication s'arrête en 2011. Ce qu'on en a gardé : son interface épurée, reprise ensuite sur des téléphones et des consoles." },
+  { model: 'r_jetpack', year: 2008, h: 1.5, name: 'Le sac à dos-fusée', tagline: 'Le rêve qui ne décolle pas',
+    text: "Présenté en 2008, ce jetpack à deux turbines devait se vendre aux particuliers. Trop lourd, trop bruyant, trop cher, il n'a jamais été commercialisé et son fabricant néo-zélandais ferme en 2019. Ce qu'on en a gardé : la preuve qu'un rêve ne suffit pas à faire un produit." },
+  { model: 'r_tv3d', year: 2010, h: 0.9, name: 'La télévision 3D', tagline: 'Le relief dont personne ne voulait',
+    text: "En 2010, tous les fabricants promettent le cinéma en relief dans le salon. Il fallait des lunettes, les programmes manquaient, les maux de tête non. En 2017, les derniers constructeurs abandonnent. Ce qu'on en a gardé : des écrans plus rapides et plus lumineux." },
+  { model: 'r_lunettes', year: 2013, h: 0.75, name: 'Les lunettes connectées', tagline: 'Trop tôt, trop voyantes',
+    text: "Vendues 1 500 dollars à partir de 2013, ces lunettes à écran et caméra inquiètent autant qu'elles intriguent : filmer sans prévenir passe mal. La version grand public est arrêtée en janvier 2015. Ce qu'on en a gardé : la question du consentement, posée avant la technique." },
+  { model: 'r_hoverboard', year: 2015, h: 0.5, name: "L'hoverboard", tagline: 'Le cadeau qui prenait feu',
+    text: "Star de Noël 2015, cette planche à deux roues cachait des batteries bon marché qui s'enflammaient. En 2016, plus de 500 000 exemplaires sont rappelés aux États-Unis. Ce qu'on en a gardé : des normes de sécurité pour les batteries de tous les petits engins électriques." },
+  { model: 'r_route', year: 2016, h: 0.5, name: 'La route solaire', tagline: 'Un kilomètre de trop',
+    text: "Fin 2016, un kilomètre de route couvert de panneaux solaires est inauguré en Normandie. Les dalles s'abîment sous les roues et produisent environ la moitié de l'électricité attendue. Ce qu'on en a gardé : mettre les panneaux au-dessus des routes et des parkings, pas dessous." },
+  { model: 'r_pressejus', year: 2016, h: 0.85, name: 'Le presse-jus connecté', tagline: '400 dollars pour presser un sachet',
+    text: "Cette machine connectée pressait des sachets de fruits vendus par abonnement. En 2017, des journalistes montrent qu'on obtient le même jus en serrant le sachet à la main. L'entreprise ferme quelques mois plus tard. Ce qu'on en a gardé : se demander si l'objet connecté sert vraiment à quelque chose." },
+  { model: 'r_epingle', year: 2024, h: 0.9, name: "L'épingle à intelligence artificielle", tagline: 'Remplacer le téléphone, vraiment ?',
+    text: "En 2024, cette broche sans écran promet de remplacer le smartphone par la voix et un petit laser. Lente, chère, vite brûlante, elle est retirée de la vente dès février 2025. Ce qu'on en a gardé : une IA utile doit d'abord faire mieux que ce qu'on a déjà dans la poche." },
+];
+
+export const EPREUVES = [
+  { id: 'pandemie', name: 'La pandémie', years: '2020 — 2022', color: 0x9fd0ff, css: '#9fd0ff', answer: 's_arn',
+    text: "Un virus inconnu met la planète à l'arrêt et emporte des millions de vies. Les écoles ferment, les rues se vident, les hôpitaux débordent.",
+    reply: 'La réponse : le vaccin à ARN messager (2020), mis au point en moins d\'un an.' },
+  { id: 'plastique', name: 'La marée de plastique', years: 'depuis le XXᵉ siècle', color: 0x57e06a, css: '#57e06a', answer: 'n_bacterie',
+    text: 'Chaque année, des millions de tonnes de plastique finissent dans les océans. On en retrouve jusque dans les fosses marines et dans la neige des sommets.',
+    reply: 'La réponse : la bactérie mangeuse de plastique (2016) et les enzymes de recyclage qu\'elle a inspirées.' },
+  { id: 'coraux', name: 'La mort blanche des récifs', years: '2016 — 2035', color: 0xff9ad5, css: '#ff9ad5', answer: 'n_recif',
+    text: "L'eau trop chaude fait blanchir les coraux, récif après récif. Avec eux disparaissent les poissons, et les côtes perdent leur protection.",
+    reply: 'La réponse : le Récif Renaissant (2038), ensemencé de coraux résistants à la chaleur.' },
+  { id: 'canicules', name: 'Les grandes canicules', years: '2027 — 2031', color: 0xff8a3a, css: '#ff8a3a', answer: 'brumisateur',
+    text: 'Plusieurs étés de suite, les villes deviennent invivables : 45 °C à l\'ombre, des nuits sans fraîcheur, des quartiers entiers à l\'arrêt.',
+    reply: 'La réponse : le Brumisateur Urbain (2029), qui rafraîchit les rues tout en captant le CO₂.' },
+  { id: 'metaux', name: "L'hiver des métaux rares", years: '2030 — 2032', color: 0xffc94a, css: '#ffc94a', answer: 'batterie',
+    text: 'Les mines ne suivent plus : le lithium manque, les batteries deviennent hors de prix et l\'électricité solaire se perd faute de pouvoir être stockée.',
+    reply: 'La réponse : la Batterie Sel-Sodium (2032), faite de sel, sans métal rare.' },
+  { id: 'secheresse', name: 'Les années de sécheresse', years: '2032 — 2036', color: 0xb8e06a, css: '#b8e06a', answer: 'potager',
+    text: 'Quatre récoltes manquées de suite. Les prix des légumes s\'envolent, les étals se vident, et l\'eau se rationne dans les campagnes.',
+    reply: 'La réponse : le Potager de Poche (2035), qui fait pousser des légumes avec dix fois moins d\'eau.' },
+  { id: 'abeilles', name: 'Le silence des abeilles', years: '2034 — 2040', color: 0xffe66d, css: '#ffe66d', answer: 'drone',
+    text: 'Les pollinisateurs s\'effondrent. Un printemps, les vergers fleurissent sans un bourdonnement, et les arbres ne donnent presque plus de fruits.',
+    reply: 'La réponse : le Drone Pollinisateur (2041), qui épaule les insectes là où ils se font rares.' },
+  { id: 'greffes', name: "L'attente d'une greffe", years: "jusqu'en 2039", color: 0xb388ff, css: '#b388ff', answer: 's_organes',
+    text: 'Pendant des décennies, des malades attendent un organe qui n\'arrive pas toujours à temps. La liste est plus longue que le nombre de donneurs.',
+    reply: 'La réponse : l\'Imprimante d\'organes (2039), qui fabrique un organe à partir des cellules du patient.' },
+];

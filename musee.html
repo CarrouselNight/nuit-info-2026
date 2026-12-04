@@ -50,6 +50,8 @@
     <ol id="exhibit-list"></ol>
     <h2>Salles thématiques</h2>
     <ol id="room-list"></ol>
+    <h2>Autres lieux</h2>
+    <ol id="place-list"></ol>
     <h2>Secrets</h2>
     <div class="panel-extras">
       <button id="btn-retro">Remonter en 2006</button>
@@ -65,6 +67,7 @@
     <p id="info-tagline"></p>
     <p id="info-text"></p>
     <button id="info-run">▶ Mettre en marche</button>
+    <button id="info-go" hidden></button>
     <button id="info-home" hidden>Rentrer en 2026 par la machine</button>
     <div class="info-nav">
       <button id="prev">← Précédente</button>
@@ -73,6 +76,9 @@
   </aside>
 
   <div id="bubble" role="status" aria-live="polite" hidden><strong id="bubble-who"></strong><span id="bubble-text"></span></div>
+
+  <div id="fade" aria-hidden="true"><p id="fade-text"></p></div>
+  <button id="skip-flight" hidden>Terminer le vol</button>
 
   <footer id="hint">
     <span><kbd>Glisser</kbd> regarder</span>
